@@ -119,7 +119,7 @@ export function athlete(scene){
   const breath=Math.sin(t*2.7+.35),settle=Math.sin(t*.89);
   const runningHeight=mix(.979-.011*Math.cos(2*phase),.96-.049*Math.cos(2*phase-.08),gait);
   let y=base+mix(.983+.003*breath,runningHeight,run)-compression-(p.crouch||0)-(p.sink||0);
-  const lean0=-.096-.057*run-.157*sprint-compression*1.94-.068*(p.push||0);
+  const lean0=-.096-.42*(p.slope||0)-.057*run-.157*sprint-compression*1.94-.068*(p.push||0);
   let lean=lean0,spin=0,tilt=0,twist=0,gaze=-lean*.70+.036,w=0,grip=0,handY=0,handS=0;
   let tuck=0,roll=0,pull=0,arc=0;
   if(A){

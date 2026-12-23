@@ -1,5 +1,5 @@
 // Scenery of the roofs: façades, tiles, containers, scaffolding and decks.
-import {objects,along,level} from './niveau.js';
+import {objects,along,level,topOf} from './niveau.js';
 import {surface} from './city.js';
 import {facades} from './facade.js';
 import {dressTerraces,cart,food} from './terrasse.js';
@@ -158,7 +158,23 @@ export function dressCity({shape,serve,fine,nearby,box,pole,tile,orb,tree,palm,f
   for(const k of [-1,1]){box(b.x,top-.11,b.s+k*(b.d/2-.05),b.w,.2,.1,orange);box(b.x+k*(b.w/2-.05),top-.11,b.s,.1,.2,b.d,orange)}
   for(let x=-b.w/2+.6;x<=b.w/2-.5;x+=(b.w-1.2)/2){const foot=surface(b.x+x,back,b.y,0),H=b.y-foot;pole(b.x+x,foot+H/2,back,.13,H,.13,navy);box(b.x+x,b.y-.06,b.s,.12,.12,b.d-.2,navy);box(b.x+x,b.y-.45,back-.35,.08,.08,1,navy,0,.75)}
  }
+ // A slope: slabs that follow it, over a painted wall or, for a gangway, over posts.
+ function incline(b){
+  const n=Math.ceil(b.w/1.05),step=b.w/n,west=b.x-b.w/2,front=b.s-b.d/2,open=b.look==='passerelle',wall=walls[(b.id+2)%walls.length];
+  for(let i=0;i<n;i++){
+   const x0=west+i*step,x=x0+step/2,y0=topOf(b,x0),y1=topOf(b,x0+step),y=(y0+y1)/2,len=Math.hypot(step,y1-y0)+.03,a=Math.atan2(y1-y0,step);
+   if(open)for(const k of [-.25,.25])box(x+k*step,y+(y1-y0)*k-.05,b.s,len/2-.03,.1,b.d,(i*2+(k>0))%2?0xc98148:0xdc9a5e,a);
+   else{box(x,y-.1,b.s,len,.2,b.d,0xd0704a,a);fine(box)(x,y1/2-.05,b.s,step+.005,y1-.1,b.d-.06,wall);for(const k of [-.25,.25])box(x+k*step,y+(y1-y0)*k+.008,b.s,.05,.02,b.d-.3,0xb95738,a);fine(box)(x,.4,b.s,step+.005,.8,b.d+.04,F.shade(wall,.84))}
+   for(const k of [front-.03,b.s+b.d/2+.03])box(x,y-.15,k,len,.36,.12,open?orange:chalk,a);
+   if(open&&i%3===1&&y>.9)for(const k of [front+.25,b.s,b.s+b.d/2-.25])pole(x,y/2-.1,k,.14,y-.2,.14,navy);
+  }
+  if(open||!art)return;
+  const top=b.y+b.h;let used=.4;
+  if(top>4.4){art.wall('fresque',west+2.5,top/2-.25,front-.02,4.1,2.8,0,-1);used=5}
+  for(let i=used+.9;i<b.w-1.4;i+=1.7){const room=topOf(b,west+i+.6)-.9;if(room>2.6)art.wall('lierre',west+i,1.32,front-.022,1.4,2.5,0,-1);else if(room>1.4)art.wall('affiche'+Math.floor(rand()*5),west+i,1.45,front-.022,.56,.74,0,-1,.05)}
+ }
  for(const b of towers){
+  if(b.foot!==undefined)incline(b);else
   ({conteneur:container,echafaudage:scaffold,passerelle:bridge,halle:hall,belvedere:hall})[b.look]?.(b)??(['conteneur','echafaudage','passerelle','halle','belvedere'].includes(b.look)||house(b));
   nearby(b.x,b.y+b.h/2,b.s,Math.max(b.w,b.d)/2+17);
   if(b.id%2)flush();

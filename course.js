@@ -17,7 +17,7 @@ const boldExact=.17;
 export const surge={cost:.5,time:1.7};
 export const press={tap:1,bold:2,surge:3,low:4};
 // A drone follows: metres of lead at most, and its speed.
-export const lead=15,chase=6.45;
+export const lead=15,chase=6.9;
 export function start(race){
  return {p:spawn(),flow:0,combo:0,most:0,exact:0,moves:0,order:null,rest:9,sore:0,kick:0,trip:0,fault:false,recent:[],bolds:0,surges:0,hunter:race?-lead:null,race:race?{next:0,t:0,on:true,splits:[],done:false}:null};
 }
@@ -27,14 +27,14 @@ const plain={wall:'kong',rail:'speed',bench:'jump',garden:'dash',pool:'flip',gat
 export function ahead(p,offers=true){
  const a=p.action,q=a?{...p,action:null,x:a.tx,s:a.ts,yaw:a.yaw,v:a.exit,floor:a.land??p.floor,up:false,low:false,bold:false}:p.down?{...p,v:6}:p,wait=a?a.duration-a.t:p.down?p.down.end-p.down.t+.3:0;
  if(q.v<2)return null;
- const dx=Math.sin(q.yaw),ds=Math.cos(q.yaw),hit=scan(q,dx,ds,15),up=offers&&above(q,15);
- const told=(h,o)=>{const left=h.a-h.trigger,at=q.x+h.a;return {left,fancy:saltos.some(x=>Math.abs(x-(h.leap||h.down?at:h.b.x))<1.2),eta:wait+left/q.v,x:q.x+left,floor:q.floor,...o}};
+ const dx=Math.sin(q.yaw),ds=Math.cos(q.yaw),hit=scan({...q,far:true},dx,ds,15),up=offers&&above(q,15);
+ const told=(h,o)=>{const left=h.a-h.trigger,at=q.x+h.a;return {left,fancy:saltos.some(x=>Math.abs(x-(h.leap||h.down?at:h.b.x))<1.2),eta:wait+left/q.v,x:q.x+left,floor:h.floor??q.floor,...o}};
  // A deck within reach is an offer: nothing is lost by running under it.
  if(up&&(!hit||up.a<hit.a+1)&&up.a-up.trigger>-.1)return told(up,{bold:true,up:true,ask:'up',alt:'deck'});
  if(!hit||hit.block)return null;
- const kind=hit.b.kind,low=kind==='gate'&&!hit.leap&&!hit.down,bold=daring(q,hit)&&!low&&!(!hit.leap&&!hit.down&&roofed(hit.b.x,q.s,q.floor));
+ const kind=hit.b.kind,low=kind==='gate'&&!hit.leap&&!hit.down,bold=daring(q,hit)&&!low&&!(!hit.leap&&!hit.down&&roofed(hit.b.x,q.s,hit.floor));
  return told(hit,{bold,ask:low||hit.down?'low':'up',leap:!!hit.leap,now:hit.leap?'leap':hit.down?'down':plain[kind],
-  alt:bold?hit.leap?'leapflip':hit.down?hit.b.id%2?'droptwist':'dropflip':risky[kind]:null,under:!!hit.leap&&!!scan({...q,low:true},dx,ds,15)?.down});
+  alt:bold?hit.leap?'leapflip':hit.down?hit.b.id%2?'droptwist':'dropflip':risky[kind]:null,under:!!hit.leap&&!!scan({...q,far:true,low:true},dx,ds,15)?.down});
 }
 // The press may reach the rules a little after the finger: age is that delay.
 // Would a surge cross the gap ahead, when the present speed does not?

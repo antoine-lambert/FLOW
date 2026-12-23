@@ -21,7 +21,7 @@ export function travel(p,dt,drive,angle){
  }else{
   const diff=wrap(angle-p.yaw);
   if(drive>.01)p.yaw+=clamp(diff*ease(13*dt),-dt*7.7,dt*7.7);
-  const desired=drive*7.95*(p.gain??1)*(1-.82*clamp((Math.abs(diff)-.69)/1.8,0,1));
+  const desired=drive*7.95*(p.gain??1)*(1-.3*(p.slope||0))*(1-.82*clamp((Math.abs(diff)-.69)/1.8,0,1));
   if(p.down){
    // Thrown to the ground: a slide that dies out, a moment to get up, then the first steps.
    const d=p.down;d.t+=dt;p.v=d.t<d.stop?d.v*(1-d.t/d.stop):2.6*clamp((d.t-d.end)/.4+1,0,1);if(d.t>=d.end)p.down=null;
@@ -51,8 +51,9 @@ export function travel(p,dt,drive,angle){
    begin=p.action.name??p.action.type;p.prepare=0;
    advance(p,dt);
   }else {
-   // On stairs the hips follow the slope a moment later.
-   const from=p.floor;walk(p,dx*p.v*dt,ds*p.v*dt);p.sink=(p.sink||0)+p.floor-from;
+   // The hips follow a step a moment later; on a slope the trunk stays upright instead.
+   const from=p.floor,far=p.v*dt;walk(p,dx*far,ds*far);const fell=p.floor-from,even=Math.abs(fell)<far*.6;
+   if(!even)p.sink=(p.sink||0)+fell;p.slope=(p.slope||0)+((even&&far>1e-5?fell/far:0)-(p.slope||0))*ease(9*dt);
   }
  }
  if(p.sink)p.sink*=Math.exp(-dt/.05);

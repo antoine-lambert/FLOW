@@ -174,7 +174,7 @@ function board(){
  const k=game.order?.kind,bad=game.order?.bad,name=next.up?'deck':next.fancy&&next.alt&&!p.low?next.alt:next.now,low=next.ask==='low';
  const html='<p class="'+(bad?'bad':k?'on':'')+'"><i>'+(low?'↓':'↑')+'</i><svg viewBox="0 0 48 48">'+pictos[name]+'</svg></p>';
  if(html!==told){o.innerHTML=told=html;half=o.offsetWidth/2+8}
- spot.set(next.x,next.floor+2.05,0).project(camera);
+ spot.set(next.x,next.floor+1.85,0).project(camera);
  o.style.transform='translate(-50%,-100%) translate('+clamp((spot.x+1)/2*innerWidth,half,innerWidth-half).toFixed(1)+'px,'+((1-spot.y)/2*innerHeight).toFixed(1)+'px)';
 }
 let camX=-99,zoom=1,lead0=0,tall=0;const thickness=scene.fog?.density;

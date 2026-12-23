@@ -1,19 +1,19 @@
 // Moving through stacked floors: what lies ahead, and which move answers it.
+import {topOf} from './niveau.js';
 import {objects,inside,ray,plan,daring,reachOf,climbReach,clamp,limit} from './arena.js';
 const supports=objects.filter(o=>o.kind==='tower');
-const topAt=o=>o.y+o.h;
 // Height of the floor under a point, for someone standing at height f.
 export function surface(x,s,f,up=.35){
  let y=0;
- for(const o of supports)if(inside(x,s,o)){const t=topAt(o);if(t<=f+up&&t>y)y=t}
+ for(const o of supports)if(inside(x,s,o)){const t=topOf(o,x);if(t<=f+up&&t>y)y=t}
  return y;
 }
-const blocks=(o,s,f)=>topAt(o)>f+.35&&o.y<f+1.9;
-export const solid=(x,s,f,r=0)=>objects.find(o=>inside(x,s,o,r)&&blocks(o,s,f));
+const blocks=(o,x,f)=>topOf(o,x)>f+.35&&o.y<f+1.9;
+export const solid=(x,s,f,r=0)=>objects.find(o=>inside(x,s,o,r)&&blocks(o,x,f));
 // How deep a point sits in the walls around it, with the runner's width.
 function depth(x,s,f){
  let most=0;
- for(const o of objects)if(inside(x,s,o,.3)&&blocks(o,s,f))most=Math.max(most,Math.min(o.w/2+.3-Math.abs(x-o.x),o.d/2+.3-Math.abs(s-o.s)));
+ for(const o of objects)if(inside(x,s,o,.3)&&blocks(o,x,f))most=Math.max(most,Math.min(o.w/2+.3-Math.abs(x-o.x),o.d/2+.3-Math.abs(s-o.s)));
  return most;
 }
 export function walk(p,dx,ds){
@@ -27,15 +27,16 @@ export function walk(p,dx,ds){
  p.v*=.9;
 }
 // Follow the floor ahead until something stops it: an obstacle, a wall or an edge.
+// "far" also tells what waits at the foot of a slope.
 export function scan(p,dx,ds,range=4.6){
  const at=(d,k)=>k?p.s+ds*d:p.x+dx*d,out=d=>Math.max(Math.abs(at(d)),Math.abs(at(d,1)))>limit;
  let f=p.floor;
  for(let d=.06;d<range;d+=.08){
   const x=at(d),s=at(d,1);if(out(d))return null;
   const o=solid(x,s,f);
-  if(o)return meet(p,dx,ds,o,f,d);
+  if(o)return {...meet(p,dx,ds,o,f,d),floor:f};
   const h=surface(x,s,f);
-  if(h<f-.35)return Math.abs(f-p.floor)<.2?edge(p,at,out,dx,ds,d,f):null;
+  if(h<f-.35)return p.far||Math.abs(f-p.floor)<.2?{...edge(p,at,out,dx,ds,d,f),floor:f}:null;
   f=h;
  }
  return null;
@@ -44,7 +45,7 @@ export function scan(p,dx,ds,range=4.6){
 export function above(p,range=9.5){
  const dx=Math.sin(p.yaw),ds=Math.cos(p.yaw);let best=null;
  for(const o of supports){
-  const rise=o.y+o.h-p.floor;if(rise<1.7||rise>2.75||o.y<p.floor+1.9)continue;
+  const rise=o.y+o.h-p.floor;if(o.foot!==undefined||rise<1.7||rise>2.75||o.y<p.floor+1.9)continue;
   const hit=ray(p.x,p.s,dx,ds,o);if(!hit||hit.a<.6||hit.a>range||best&&hit.a>best.a)continue;
   best={...hit,b:{...o,h:rise},trigger:climbReach(p.v),quick:true};
  }
@@ -54,7 +55,7 @@ export const roofed=(x,s,f)=>supports.some(o=>o.y>=f+1.9&&o.y<f+3.2&&inside(x,s,
 function meet(p,dx,ds,o,f,d){
  const hit=ray(p.x,p.s,dx,ds,o)??{a:d,end:d,axis:'x'},top=o.y+o.h-f;
  const block={...hit,b:o,block:true,trigger:-1};
- if(Math.abs(f-p.floor)>.2||o.kind==='post')return block;
+ if(!p.far&&Math.abs(f-p.floor)>.2||o.kind==='post')return block;
  if(o.kind==='tower'){
   if(top<=1)return {...hit,b:o,leap:true,land:o.y+o.h,far:d+.95,trigger:1.3};
   const b={...o,h:top};return {...hit,b,trigger:climbReach(p.v),block:top<1.7||top>2.75,wall:o.y<f+.1&&top>1.4};
@@ -63,7 +64,7 @@ function meet(p,dx,ds,o,f,d){
  return {...hit,b:o,trigger:reachOf(o,p)};
 }
 function edge(p,at,out,dx,ds,d,f){
- const from=supports.find(o=>inside(at(d-.12),at(d-.12,1),o)&&Math.abs(topAt(o)-f)<.1)??objects[0];
+ const from=supports.find(o=>inside(at(d-.12),at(d-.12,1),o)&&Math.abs(topOf(o,at(d-.12))-f)<.1)??objects[0];
  const base={a:d,end:d,axis:'x',b:from,trigger:.5};
  // Another roof within reach (always for a tired runner too: nobody stays stuck at an edge), or a wall to catch across the gap.
  if(!p.low)for(let L=d+.3;L<d+Math.min(p.boost>0?6.9:5,.62*(Math.max(6,p.v))+.3);L+=.08){

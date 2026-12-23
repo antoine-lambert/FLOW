@@ -1,11 +1,12 @@
 // All the sound of the game, made by code: impacts, air, town and an adaptive tune.
 import {objects,inside} from './arena.js';
+import {topOf} from './niveau.js';
 const clamp=x=>Math.max(0,Math.min(1,x)),ramp=(x,a,b)=>{x=clamp((x-a)/(b-a));return x*x*(3-2*x)},TAU=Math.PI*2;
 const looks={tuile:'tile',gravier:'gravel',jardin:'grass',passerelle:'metal',conteneur:'metal',echafaudage:'wood'};
 const props={wall:'stone',rail:'metal',bench:'wood',gate:'metal',pool:'stone',garden:'stone'};
 // What the runner stands on.
 export function groundAt(x,s,floor){
- for(const o of objects)if(o.kind==='tower'&&Math.abs(o.y+o.h-floor)<.12&&inside(x,s,o))return looks[o.look]??'stone';
+ for(const o of objects)if(o.kind==='tower'&&Math.abs(topOf(o,x)-floor)<.12&&inside(x,s,o))return looks[o.look]??'stone';
  return 'stone';
 }
 // ---- Samples, computed once -------------------------------------------------
