@@ -1,5 +1,6 @@
 import {groundSolver,motion,flightLimb,spring,rise as leap} from './motion.js';
-import {inside,city} from './arena.js';
+import {inside,city,line} from './arena.js';
+import {joiner} from './raccord.js';
 import {surface as floorAt} from './city.js';
 import * as T from './three.module.min.js';
 import {cel} from './cel.js';
@@ -187,6 +188,7 @@ export function athlete(scene,gpu){
  const sprintHip=[.445,.164,-.386,-.51,-.24,.26,.88,1.31,1.54,1.48,1.22,.91];
  const sprintKnee=[-.9,-1.13,-1.01,-1.23,-1.96,-2.36,-2.29,-2.02,-1.72,-1.26,-.77,-.77];
  const sprintShoe=[0,-.76,-1.19,-1.42,-1.44,-1.26,-.81,-.55,-.31,-.18,.05,.11];
+ const smoothly=line&&gpu&&joiner([body,pelvis,chest,head,...limbs.flatMap(l=>[l.thigh,l.shin,l.foot,l.arm,l.elbow,l.hand])]);
  return function pose(p,t){
   const modern=p.modern;
   const {s,x,v,phase,action:A}=p,base=p.floor,u=A?clamp(A.t/A.duration):0,type=A?.type;
@@ -426,12 +428,22 @@ export function athlete(scene,gpu){
     if(depth>0)clearFoot(l,depth);
    }
   }
+  if(smoothly){
+   if(type==='slide'){root.userData.base=base;root.updateMatrixWorld(true);for(const l of limbs){aboveGround(l.arm,l.elbow,.06);aboveGround(l.elbow,l.hand,.05)}}
+   smoothly.join(t,x);
+   const firm=A?1-ease(u/.15):p.since===undefined?1:ease(p.since/.14);
+   if(firm>.01){
+    // A foot still on its way must not cut through the floor.
+    root.updateMatrixWorld(true);
+    for(const l of limbs){const low=Math.min(tip(l),support(l.foot,0,-.116,.065)),depth=floorAt(sample.x,-sample.z,base,.1)+.003-low;if(depth>0&&depth<.3)clearFoot(l,depth*firm*Math.min(1,(.3-depth)*8))}
+   }
+  }
   for(const rebuild of updates)rebuild();
   // Contact floor for the heels, toes and hands when the trunk descends.
   if(!A||modern&&u<.1||u>.87||type==='slide'||type==='drop'&&u>(modern?.44:.56)||type!=='drop'&&u<.13){
    root.updateMatrixWorld(true);
    let minimum=y;
-   if(modern&&type==='slide'){
+   if(modern&&type==='slide'&&!smoothly){
     root.userData.base=base;
     // The arm that reaches the ground gives way; it does not lift the body.
     for(const l of limbs){aboveGround(l.arm,l.elbow,.06);aboveGround(l.elbow,l.hand,.05)}
@@ -451,6 +463,7 @@ export function athlete(scene,gpu){
    const lift=Math.max(0,base+.003-minimum);
    root.position.y+=lift;y+=lift;
   }
+  if(smoothly){const d=smoothly.height(y);root.position.y+=d;y+=d}
   if(dress)dress(t,{modern,run,tuck,air:w,type,yaw:p.yaw});
   const below=city?floorAt(x,s,y-.45,0):base;
   shadow.position.set(x,below+.029,-s);shadow.visible=true;

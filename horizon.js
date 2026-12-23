@@ -1,9 +1,11 @@
 // Behind the roofs of the line: streets, harbour and hills, seen from the south.
+import {along} from './toits.js';
 const chalk=0xfff3d9,navy=0x283757,terra=0xcd6344;
-export function horizon({box,pole,orb,cone,tree,palm,building,ink,flush,rand,pick,water}){
+export function horizon({ink,flush,rand,pick,water,...tools}){
+ const [box,pole,orb,cone,tree,palm,building]=['box','pole','orb','cone','tree','palm','building'].map(k=>(x,...o)=>tools[k](along(x),...o));
  // Streets of the old quarter and of the upper town; a low quay between them.
- box(20,-1,-4,260,2,68,0xe9c3a0);box(290,-1,-4,150,2,68,0xe9c3a0);box(182,-1,-14,74,2,48,0xe3c7ad);
- box(182,.2,9.6,74,.4,.8,chalk);for(let x=147;x<220;x+=6)pole(x,.75,9.4,.3,.7,.3,navy);
+ box(20,-1,-4,260,2,68,0xe9c3a0);box(290,-1,-4,166,2,68,0xe9c3a0);box(182,-1,-14,92,2,48,0xe3c7ad);
+ box(182,.2,9.6,92,.4,.8,chalk);for(let x=147;x<220;x+=6)pole(x,.75,9.4,.3,.7,.3,navy);
  flush(false);
  ink([.1,.9,1.6]);
  for(const [from,to] of [[-40,140],[226,372]])for(let x=from;x<to;x+=11.6){building(x,17+rand()*2,10,8,4+rand()*4.5+(x>220?3:0));flush(false)}

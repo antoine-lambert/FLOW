@@ -1,5 +1,6 @@
 // Scenery of the old town: façades, roofs, containers, scaffolding and the staircase.
 import {summit} from './quartier.js';
+import {along} from './toits.js';
 import {objects as cityObjects,line} from './arena.js';
 import {surface} from './city.js';
 import {facades} from './facade.js';
@@ -202,7 +203,7 @@ export function dressCity({shape,serve,fine,nearby,box,pole,tile,orb,tree,palm,f
  }
  dressTerraces({box,pole,shape,serve,rand,pick,art});
  if(line){
-  const f=[322.4,7,.5];pole(f[0],f[1]+2.2,f[2],.1,4.4,.1,navy);orb(f[0],f[1]+4.45,f[2],.22,.22,.22,0xffce6a);
+  const f=[along(322.4),7,.5];pole(f[0],f[1]+2.2,f[2],.1,4.4,.1,navy);orb(f[0],f[1]+4.45,f[2],.22,.22,.22,0xffce6a);
   wave(a=>Math.max(0,a-f[0])*.09);for(let i=0;i<7;i++)box(f[0]+.2+i*.3,f[1]+3.7+Math.sin(i*1.1)*.05,f[2],.31,1.1,.04,i%2?chalk:orange);wave(null);flush();return;
  }
  // Washing lines and bunting across the alleys, below the jumps.

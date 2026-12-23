@@ -1,5 +1,5 @@
 // Moving through stacked floors: what lies ahead, and which move answers it.
-import {objects,inside,ray,plan,daring,reachOf,clamp,limit} from './arena.js';
+import {objects,inside,ray,plan,daring,reachOf,climbReach,line,clamp,limit} from './arena.js';
 const supports=objects.filter(o=>o.kind==='tower'||o.kind==='stairs');
 const topAt=(o,s)=>o.y+(o.kind==='stairs'?o.h*clamp((s-o.s)/o.d+.5,0,1):o.h);
 // Height of the floor under a point, for someone standing at height f.
@@ -46,7 +46,7 @@ export function above(p,range=9.5){
  for(const o of supports){
   const rise=o.y+o.h-p.floor;if(rise<1.7||rise>2.75||o.y<p.floor+1.9)continue;
   const hit=ray(p.x,p.s,dx,ds,o);if(!hit||hit.a<.6||hit.a>range||best&&hit.a>best.a)continue;
-  best={...hit,b:{...o,h:rise},trigger:1.84};
+  best={...hit,b:{...o,h:rise},trigger:climbReach(p.v)};
  }
  return best;
 }
@@ -57,7 +57,7 @@ function meet(p,dx,ds,o,f,d){
  if(Math.abs(f-p.floor)>.2||o.kind==='post'||o.kind==='stairs')return block;
  if(o.kind==='tower'){
   if(top<=1)return {...hit,b:o,leap:true,land:o.y+o.h,far:d+.95,trigger:1.3};
-  const b={...o,h:top};return {...hit,b,trigger:1.84,block:top<1.7||top>2.75,wall:o.y<f+.1&&top>1.4};
+  const b={...o,h:top};return {...hit,b,trigger:line?climbReach(p.v):1.84,block:top<1.7||top>2.75,wall:o.y<f+.1&&top>1.4};
  }
  if(Math.abs(o.y-f)>.2)return block;
  return {...hit,b:o,trigger:reachOf(o,p,dx,ds)};
@@ -92,12 +92,27 @@ function edge(p,at,out,dx,ds,d,f){
  }
  return {...base,block:true};
 }
+// Longest landing, up to "most", on the same floor with nothing in the way.
+function runway(p,dx,ds,least,most,land,room){
+ const free=L=>{const x=p.x+dx*L,s=p.s+ds*L;return Math.abs(surface(x,s,land,.2)-land)<.05&&!solid(x,s,land,.3)};
+ let L=least;while(L+.1<=most&&free(L+.1)&&free(L+.1+room))L+=.1;return L;
+}
 // Turn what was found into an action, or null when there is no safe landing.
 export function choose(p,hit,dx,ds){
  const f=p.floor,v=p.v,pace=clamp(v/7.95,0,1);
  if(hit.leap||hit.down){
   const length=hit.far,common={target:hit.b,entry:v,pace,x:p.x,s:p.s,dx,ds,yaw:p.yaw,from:p.yaw,side:hit.b.id%2?1:-1,wall:null,down:!!hit.down,
    tx:p.x+dx*length,ts:p.s+ds*length,length,t:0,modern:true,land:hit.land};
+  if(line&&v>=4.2){
+   // The run goes on through the air: distance and time follow from speed and height, with one gravity for all.
+   const fall=hit.leap?f-hit.land:hit.fall,bold=p.bold&&daring(p,hit),low=fall>1.5;
+   let type=bold?low?'dropflip':'flip':'leap',time=type==='dropflip'?.78*Math.sqrt(fall/2.08):bold?.7:low?.22+.36*Math.sqrt(fall):.56,keep=bold?.95:.97;
+   if(low&&!bold){const far=v*.92*1.2;if(runway(p,dx,ds,length,far,hit.land,1.6)>far-.2){type='drop';time=1.2;keep=.84}}
+   const mean=v*(1+keep)/2,L=runway(p,dx,ds,length,mean*time,hit.land,.75),duration=Math.max(L/mean,time*.8);
+   const a={...common,length:L,tx:p.x+dx*L,ts:p.s+ds*L,type,exit:v*keep,duration};
+   if(type==='drop'||type==='dropflip')return {...a,name:type==='dropflip'&&hit.b.id%2?'droptwist':undefined,vrille:type==='dropflip'&&!!(hit.b.id%2),duration:type==='drop'?duration/1.24:duration,b:{y:f,h:fall,s:hit.a,type,down:true}};
+   return {...a,down:false,name:bold?'leapflip':undefined,fall:-fall,lift:Math.max(.42,duration*duration*1.72),b:{y:f,h:0,s:L/2,type:'leap'}};
+  }
   if(hit.leap){
    const rise=hit.land-f,duration=clamp(length/Math.max(v,3.6),.5,.85);
    if(p.bold&&daring(p,hit))return {...common,type:'flip',name:'leapflip',exit:Math.max(1.7,v*.95),duration:clamp(length/v,.68,.85),fall:rise,b:{y:f,h:0,s:length/2,type:'leap'}};
@@ -120,6 +135,7 @@ export function choose(p,hit,dx,ds){
  for(let L=a.length;L>=past;L-=.12){
   const x=a.x+a.dx*L,s=a.s+a.ds*L,h=surface(x,s,f,.1);
   if(h<f-1.25||surface(x+a.dx*.2,s+a.ds*.2,f,.1)<h-.3||solid(x,s,h,.27)||Math.max(Math.abs(x),Math.abs(s))>limit)continue;
+  if(line&&L<a.length)a.duration=Math.max(a.duration*.82,a.duration*L/a.length);
   a.length=L;a.tx=x;a.ts=s;a.land=h;a.fall=h-f;return a;
  }
  return null;

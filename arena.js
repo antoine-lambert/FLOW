@@ -40,8 +40,13 @@ export function findObstacle(p,dx,ds,range=4.5){
  }
  return pick;
 }
+// In the line a move never brakes the run: how long it lasts, and the share of it spent before the obstacle.
+export const beat={kong:[.6,.39],speed:[.56,.375],jump:[.54,.46],dash:[.56,.43],slide:[.66,.5],flip:[.7,.5],sideflip:[.7],gainer:[.68],twist:[.72]};
+export const climbReach=v=>clamp(.235*v+.1,1.5,2.5);
+const paced=(v,time)=>time*(1+.34*(1-clamp(v/7.95,0,1)));
 // Distance from which a move starts.
 export function reachOf(b,p,dx,ds){
+ if(line&&p.v>=4.2&&b.kind!=='tower'){const [time,part]=beat[pickType(b,p.v,Math.abs(b.w>b.d?dx:ds),true)]??[];if(part)return clamp(part*p.v*paced(p.v,time)-b.w/2,.9,3.3)}
  const trigger=({pool:1.45,wall:1.59,bench:1.27,garden:1.48,gate:2.12,tower:1.84,rail:1.72})[b.kind];
  // Long vaults leave earlier, so that the hips are high enough over the edge.
  const early=p.modern?{kong:.3,speed:.15,rail:.3,split:.2,wheel:.15}[pickType(b,p.v,Math.abs(b.w>b.d?dx:ds),true)]??0:0;
@@ -129,6 +134,7 @@ export function plan(p,hit){
   if(cross)tx-=Math.sign(tx-X)*Math.min(.15,Math.abs(tx-X));else ts-=Math.sign(ts-S)*Math.min(.15,Math.abs(ts-S));
  }
  tx=clamp(tx,-limit,limit);ts=clamp(ts,-limit,limit);
+ if(line&&beat[type]&&p.v>=4.2){duration=paced(p.v,beat[type][0]);const far=p.v*.9925*duration;tx=X+dx*far;ts=S+ds*far}
  const length=Math.hypot(tx-X,ts-S),ax=(tx-X)/length,az=(ts-S)/length;
  const exact=ray(X,S,ax,az,b);
  if(type==='climb')point=exact?.a??point;
@@ -139,8 +145,9 @@ export function plan(p,hit){
  duration=Math.max(duration,length/(p.boost>0?10.8:9.3));
  // Somersaults keep the speed of the run instead of hanging in the air.
  if(p.modern&&['flip','sideflip','twist','gainer'].includes(type))duration=clamp(length/entry,b.h>.9?.74:b.h>.4?.7:.64,.78);
+ if(line&&beat[type]&&p.v>=4.2)duration=length/entry/.9925;
  const vrille=bold&&usual==='dropflip';
- return {type,vrille,name:vrille?'droptwist':undefined,target:b,entry,exit:Math.max(1.7,entry*(type==='climb'?line?.84:p.modern?.58:.76:type==='drop'?p.modern?.8:.88:type==='soft'?.55:type==='dropflip'?.9:.985)),pace,
+ return {type,vrille,name:vrille?'droptwist':undefined,target:b,entry,exit:Math.max(1.7,entry*(type==='climb'?line?.88:p.modern?.58:.76:type==='drop'?p.modern?.8:.88:type==='soft'?.55:type==='dropflip'?.9:.985)),pace,
   b:{y:p.floor,h:b.h,s:point,type,down:!!hit.drop},x:X,s:S,dx:ax,ds:az,yaw:Math.atan2(ax,az),from:p.yaw,
   side:wall?wall.onX?Math.sign(wall.n*wall.t):-Math.sign(wall.n*wall.t):(cross?dx:-ds)>.01?-1:1,wall,down:!!hit.drop,tx,ts,length,duration,t:0,modern:p.modern};
 }
@@ -151,12 +158,12 @@ export function advance(p,dt){
  const u=Math.min(1,a.t/a.duration),k=u*u*(3-2*u);
  let dist=a.length*u;
  if(a.type==='climb'){
-  const hold=Math.max(.02,b.s-.59),reach=Math.max(.03,b.s-.39);
-  if(u<.36)dist=a.modern?glide(0,hold,Math.min(a.entry*a.duration,8*hold),0,.36,u/.36):hold*(1-(1-u/.36)**2);
+  const hold=Math.max(.02,b.s-.59),reach=Math.max(.03,b.s-(line?.3:.39)),drift=line?1.25*a.duration:0;
+  if(u<.36)dist=a.modern?glide(0,hold,Math.min(a.entry*a.duration,8*hold),drift,.36,u/.36):hold*(1-(1-u/.36)**2);
   else if(a.modern){
    // Hang, step over the edge, then leave at the planned exit speed.
    const over=2*a.duration;
-   dist=u<.62?glide(hold,reach,0,over,.26,(u-.36)/.26):glide(reach,a.length,over,a.exit*a.duration,.38,(u-.62)/.38);
+   dist=u<.62?glide(hold,reach,drift,over,.26,(u-.36)/.26):glide(reach,a.length,over,a.exit*a.duration,.38,(u-.62)/.38);
   }else if(u<.63)dist=hold+(reach-hold)*((u-.36)/.27)**2;
   else dist=reach+(a.length-reach)*((u-.63)/.37)**1.55;
  }else{

@@ -4,7 +4,7 @@ import {spawn,travel} from './control.js';
 import {city,line,findObstacle,daring,clamp,wrap} from './arena.js';
 import {scan,above,roofed} from './city.js';
 import {marks} from './toits.js';
-export const version=2;
+export const version=line?3:2;
 // Checkpoints of the race: x, s, floor. The route between them is free.
 export const gates=line?marks:[[0,-7,2.4],[1,12,4.2],[-13,5,6.6],[-24.4,-5.8,11.4],[-22.8,6.6,6.6],[-22.4,17,4.2],[-16.4,26,0],[8.5,14,0],[8.5,-6,0],[15,4,4.8],[15.4,18.4,7],[1,11,4.2],[3.9,-1.4,4.8],[0,-23.6,0]];
 // Seconds between the ideal moment and the press.
@@ -17,19 +17,30 @@ export const press={tap:1,bold:2,surge:3,low:4};
 // In the line, a drone follows: metres of lead at most, and its speed.
 export const lead=15,chase=6.45;
 export function start(modern,race){
- return {p:spawn(modern),flow:0,combo:0,most:0,exact:0,moves:0,grade:null,hold:0,kick:0,trip:0,drag:0,fault:false,recent:[],bolds:0,surges:0,hunter:line&&race?-lead:null,race:race?{next:0,t:0,on:true,splits:[],done:false}:null};
+ return {p:spawn(modern),flow:0,combo:0,most:0,exact:0,moves:0,grade:null,order:null,rest:9,hold:0,kick:0,trip:0,drag:0,fault:false,recent:[],bolds:0,surges:0,hunter:line&&race?-lead:null,race:race?{next:0,t:0,on:true,splits:[],done:false}:null};
 }
 // The next move on the runner's line, and the time left before it starts.
-export function ahead(p){
+// In the line it is known earlier, even during a move, with the names of the figures on offer.
+const plain={wall:'kong',rail:'speed',bench:'jump',garden:'dash',pool:'flip',gate:'slide',tower:'climb'},risky={wall:'flip',rail:'sideflip',bench:'gainer',garden:'twist',pool:'twist'};
+function foresee(p,offers){
+ const a=p.action,q=a?{...p,action:null,x:a.tx,s:a.ts,yaw:a.yaw,v:a.exit,floor:a.land??p.floor,up:false,low:false,bold:false}:p,wait=a?a.duration-a.t:0;
+ if(q.v<2)return null;
+ const dx=Math.sin(q.yaw),ds=Math.cos(q.yaw),hit=scan(q,dx,ds,15),up=offers&&above(q,15);
+ const told=(h,o)=>{const left=h.a-h.trigger;return {left,eta:wait+left/q.v,x:q.x+left,floor:q.floor,...o}};
+ // A deck within reach is an offer: nothing is lost by running under it.
+ if(up&&(!hit||up.a<hit.a+1)&&up.a-up.trigger>-.1)return told(up,{bold:true,up:true,ask:'up',alt:'deck'});
+ if(!hit||hit.block)return null;
+ const kind=hit.b.kind,low=kind==='gate'&&!hit.leap&&!hit.down,bold=daring(q,hit)&&!low&&!(!hit.leap&&!hit.down&&roofed(hit.b.x,q.s,q.floor));
+ return told(hit,{bold,ask:low?'low':'tap',leap:!!hit.leap,now:hit.leap?'leap':hit.down?'down':plain[kind],
+  alt:bold?hit.leap?'leapflip':hit.down?hit.b.id%2?'droptwist':'dropflip':risky[kind]:null,under:!!hit.leap&&!!scan({...q,low:true},dx,ds,15)?.down});
+}
+export function ahead(p,offers=true){
+ if(line)return foresee(p,offers);
  if(p.action||p.v<2)return null;
  const dx=Math.sin(p.yaw),ds=Math.cos(p.yaw),hit=city?scan(p,dx,ds,9.5):findObstacle(p,dx,ds,9.5);
- if(line){
-  // A deck within reach is an offer: nothing is lost by running under it.
-  const up=above(p);if(up&&(!hit||up.a<hit.a+1)){const left=up.a-up.trigger;if(left>-.1)return {left,eta:left/p.v,bold:true,up:true,ask:'up'}}
- }
  if(!hit||hit.block)return null;
- const left=hit.a-hit.trigger,low=line&&hit.b.kind==='gate',bold=daring(p,hit)&&!low&&!(line&&!hit.leap&&!hit.down&&roofed(hit.b.x,p.s,p.floor));
- return {left,eta:left/p.v,bold,ask:low?'low':'tap',leap:!!hit.leap};
+ const left=hit.a-hit.trigger;
+ return {left,eta:left/p.v,bold:daring(p,hit),ask:'tap',leap:!!hit.leap};
 }
 // The press may reach the rules a little after the finger: age is that delay.
 // Would a surge cross the gap ahead, when the present speed does not?
@@ -41,24 +52,38 @@ export function opening(p){
  const gain=then.leap&&!now.leap||then.down&&(now.block||then.fall>now.fall+1);
  return gain?then:null;
 }
-function judge(g,age,bold,low){
+function judge(g,age,bold){
  const p=g.p,a=p.action;
  if(a){
   if(a.judged||g.grade)return null;
-  if(line&&(a.type==='slide')!==low)return 'faux';
   const late=Math.abs(a.t-age);return late<=exact?'parfait':late<=fair?'bien':late<=fair+.14?'tard':null;
  }
  if(g.grade)return null;
  const next=ahead(p);if(!next||next.eta>far)return null;
- if(line){
-  if(next.up&&!bold)return null;
-  // A swipe has to suit what comes: down for a gate, or down from a deck instead of the jump.
-  if(low){if(next.ask==='low'||next.leap){p.low=next.ask!=='low';return next.eta<=boldExact+.03?'parfait':next.eta<=boldFair+.03?'bien':'tot'}return 'faux'}
-  if(next.ask==='low')return 'faux';
-  if(next.up)p.up=true;
- }
- if(bold&&next.bold){p.bold=!next.up;return next.eta<=boldExact?'parfait':next.eta<=boldFair?'bien':'tot'}
+ if(bold&&next.bold){p.bold=true;return next.eta<=boldExact?'parfait':next.eta<=boldFair?'bien':'tot'}
  const early=next.eta+age;return early<=exact?'parfait':early<=fair?'bien':'tot';
+}
+// In the line a gesture is an order for the coming move. It can be given as soon as the move is in sight, and
+// changed until it starts; giving it, or touching again, right at the circle makes it perfect.
+function command(g,kind,age,out){
+ const p=g.p,a=p.action;
+ // A gesture that does not suit the move under way is meant for the next one.
+ if(a&&!a.judged&&a.t-age<=fair+.14&&(kind===press.low)===(a.type==='slide')){
+  const late=Math.abs(a.t-age),grade=late<=exact?'parfait':late<=fair?'bien':'tard';
+  settle(g,grade,a.name??a.type);out.grade=grade;return;
+ }
+ const again=g.order&&kind===press.tap,what=again?g.order.kind:kind,next=a?null:ahead(p,what===press.bold);
+ const close=next&&next.eta+(kind===press.tap?age:0)<=(what===press.tap||again?exact:boldExact)&&g.rest>.3;
+ // A touch far from the circle, after a swipe, means a change of mind.
+ g.order={kind:again&&next&&next.eta>.45?kind:what,grade:close?'parfait':'bien',bad:false};g.rest=0;out.order=true;
+}
+function follow(g){
+ const p=g.p,o=g.order,next=o&&ahead(p,o.kind===press.bold);
+ if(!o){p.bold=p.up=p.low=false;return}
+ if(!next)return;
+ const low=o.kind===press.low,bold=o.kind===press.bold;
+ o.bad=low?!(next.ask==='low'||next.under||next.now==='down'):next.ask==='low';
+ p.low=low&&next.ask!=='low'&&(next.under||!!p.low&&next.now==='down');p.up=bold&&!!next.up;p.bold=bold&&next.bold&&!next.up;
 }
 function settle(g,grade,type){
  g.p.action.judged=true;g.moves++;
@@ -74,17 +99,20 @@ export function tick(g,dt,drive,dir,auto,pressed){
  const p=g.p,out={};
  const code=pressed&3,kind=code||(pressed?press.low:0),age=code?(pressed>>2)/100:0;
  if(kind===press.surge&&!auto&&g.flow>=surge.cost&&!(p.boost>0)){g.flow-=surge.cost;p.boost=surge.time;g.surges++;p.v=Math.min(p.v+1.3,10);out.surge=true}
+ else if(line){if(kind&&kind!==press.surge&&!auto)command(g,kind,age,out)}
  else if(kind&&kind!==press.surge&&!auto){
-  const grade=judge(g,age,kind===press.bold,kind===press.low);
+  const grade=judge(g,age,kind===press.bold);
   if(grade){out.grade=grade;if(p.action)settle(g,grade,p.action.name??p.action.type);else{g.grade=grade;g.hold=1}}
  }
+ if(line){g.rest+=dt;if(!p.action)follow(g)}
  if(g.hold>0&&(g.hold-=dt)<=0){g.grade=null;p.bold=p.up=p.low=false}
  // Flow lifts the top speed; a stumble or a move without timing costs some of it.
  p.gain=auto?1:1+.07*g.flow+.09*g.kick+(p.boost>0?.27:0)-(g.trip>0?.6:0)-(g.drag>0&&g.race?.12:0);
  const e=travel(p,dt,drive,dir,auto);Object.assign(out,e);
  if(!auto){
   const a=p.action;
-  if(e.begin&&g.grade){settle(g,g.grade,e.begin);g.grade=null;g.hold=0}
+  if(e.begin&&g.order){out.grade=g.order.bad?'faux':g.order.grade;settle(g,out.grade,e.begin);g.order=null}
+  else if(e.begin&&g.grade){settle(g,g.grade,e.begin);g.grade=null;g.hold=0}
   else if(a&&!a.judged&&a.t>fair+.14){settle(g,null,a.name??a.type);out.missed=line}
   if(e.end){
    if(g.fault){g.trip=g.fault>1?.85:.5;p.boost=0;p.fall=Math.max(p.fall||0,8.6);p.since=p.since||0;out.trip=true}
@@ -119,5 +147,5 @@ export function ghostOf(record){
   return g.p;
  }};
 }
-export const medals=line?[['Or',42],['Argent',46],['Bronze',52]]:[['Or',42],['Argent',48],['Bronze',60]];
+export const medals=line?[['Or',40],['Argent',44],['Bronze',50]]:[['Or',42],['Argent',48],['Bronze',60]];
 export const clock=t=>Math.floor(t/60)+':'+(t%60<10?'0':'')+(t%60).toFixed(2).replace('.',',');

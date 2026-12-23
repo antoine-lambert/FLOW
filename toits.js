@@ -1,5 +1,8 @@
 // "Les toits": a level in one line, seen from the side. The runner goes east along s = 0.
 // Raised decks make the upper way; the roofs below them make the lower one.
+// Lengths added inside some roofs after the first sketch, so that long moves have room: [from, metres].
+const added=[[100,1.5],[108.5,1.5],[120,4],[156,4],[163,2],[170,2],[206.5,1.5],[214.5,1.5],[221,1.5]];
+export const along=x=>added.reduce((v,[at,more])=>x>at?v+more:v,x);
 const blocks=[],props=[],posts=[];
 const roof=(a,b,top,look,y=0)=>blocks.push([a,b,-1.3,6.5,y,top,look]);
 const deck=(a,b,top)=>blocks.push([a,b,-1.3,1.9,top-.18,top,'passerelle']);
@@ -20,17 +23,17 @@ cargo(149,161,1);cargo(161,173,1);put(2.4,[[159.5,'wall'],[167,'bench']]);
 cargo(173,185.5,2);put(4.8,[[180.5,'garden']]);
 // Second fork, and a gap that only a surge crosses.
 roof(189,240,4.5,'place');deck(198,209,7.2);deck(212.4,223,7.2);deck(229,240,7.2);
-put(4.5,[[202,'gate'],[210.7,'rail'],[219,'garden'],[228,'gate']]);put(7.2,[[217.6,'wall']]);extra(4.5,[[194,4.4,'terrasse'],[206,4.8,'palmier'],[215,4.4,'terrasse'],[225,4.8,'palmier'],[235,4.6,'clim']]);
+put(4.5,[[202,'gate'],[210.7,'rail'],[219,'garden'],[231.5,'gate']]);put(7.2,[[217.6,'wall']]);extra(4.5,[[194,4.4,'terrasse'],[206,4.8,'palmier'],[215,4.4,'terrasse'],[225,4.8,'palmier'],[235,4.6,'clim']]);
 // The upper town.
 roof(240,262,7.2,'tuile');put(7.2,[[251.5,'wall']]);extra(7.2,[[245,5.3,'cheminee'],[257,5.2,'cheminee']]);
 roof(265.2,284,7.8,'gravier');put(7.8,[[275,'gate']]);extra(7.8,[[270,4.7,'clim'],[280,5.2,'cheminee']]);
 roof(284,304,10.2,'belvedere');put(10.2,[[295,'pool']]);extra(10.2,[[288.5,4.6,'terrasse']]);
 roof(308,345,7,'jardin');extra(7,[[314,4.8,'arbre'],[330,4.4,'terrasse'],[336,4.8,'arbre']]);
 export const lineObjects=[
- ...blocks.map(([a,b,c,d,y,top,look])=>({x:(a+b)/2,s:(c+d)/2,w:b-a,d:d-c,y,h:top-y,kind:'tower',look})),
- ...props.map(([x,s,kind,w,d,y])=>({x,s,w,d,y,kind,h:{wall:.98,rail:1.12,bench:.53,gate:2.52,pool:.12,garden:.78}[kind],look:kind})),
- ...posts.map(([x,s,w,d,y,h,look])=>({x,s,w,d,y,h,kind:'post',look}))
+ ...blocks.map(([a,b,c,d,y,top,look])=>({x:(along(a)+along(b))/2,s:(c+d)/2,w:along(b)-along(a),d:d-c,y,h:top-y,kind:'tower',look})),
+ ...props.map(([x,s,kind,w,d,y])=>({x:along(x),s,w,d,y,kind,h:{wall:.98,rail:1.12,bench:.53,gate:2.52,pool:.12,garden:.78}[kind],look:kind})),
+ ...posts.map(([x,s,w,d,y,h,look])=>({x:along(x),s,w,d,y,h,kind:'post',look}))
 ].map((o,id)=>({id,...o}));
 // Times are taken here; the last one is the finish.
-export const marks=[[58,0,3.9],[118,0,4.4],[173,0,2.4],[240,0,7.2],[319,0,7]];
-export const lineTables=posts.filter(p=>p[6]==='terrasse').map(([x,s,,,y])=>[x,s,y,1]);
+export const marks=[[58,0,3.9],[118,0,4.4],[173,0,2.4],[240,0,7.2],[319,0,7]].map(([x,s,y])=>[along(x),s,y]);
+export const lineTables=posts.filter(p=>p[6]==='terrasse').map(([x,s,,,y])=>[along(x),s,y,1]);

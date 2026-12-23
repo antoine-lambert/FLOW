@@ -22,15 +22,13 @@ export function makeEffects(scene){
  const arrows=city&&!line?shortcuts.flatMap(([x,s,y,a])=>[0,1,2].map(i=>{const o=new T.Mesh(new T.ShapeGeometry(arrow),gilt),d=(i-2)*1.05-.75;o.rotation.set(-Math.PI/2,0,-a);o.position.set(x+Math.sin(a)*d,y+.03,-s-Math.cos(a)*d);o.renderOrder=3;scene.add(o);return o})):[];
  // Seen from the side: a ring to run into, with the gesture it asks for above it.
  const face=(g,color)=>{const o=new T.Mesh(g,new T.MeshBasicMaterial({color,transparent:true,depthTest:false,depthWrite:false,fog:false}));o.renderOrder=9;o.visible=false;scene.add(o);return o};
- const tints={tap:new T.Color(1.5,1.5,1.5),up:new T.Color(2.1,1.25,.2),low:new T.Color(.3,1.5,2)};
- const hoop=line&&{ring:face(new T.RingGeometry(.52,.6,40),0xffffff),closing:face(new T.RingGeometry(.53,.6,40),0xffffff),marks:[0,1].map(()=>face(new T.ShapeGeometry(arrow),0xffffff))};
- function sign(p,next,t){
-  const show=next&&next.eta<1.7&&next.left>-.35;for(const o of [hoop.ring,hoop.closing,...hoop.marks])o.visible=!!show;if(!show)return;
-  const x=p.x+next.left,y=p.floor+1.02,k=Math.max(0,next.eta),c=tints[next.ask]??tints.tap,now=k<.13;
-  hoop.ring.position.set(x,y,.2);hoop.closing.position.set(x,y,.2);hoop.closing.scale.setScalar(1+k*1.7);
-  hoop.ring.material.color.copy(now?tints.up:c);hoop.closing.material.color.copy(now?tints.up:c);hoop.ring.material.opacity=.95;hoop.closing.material.opacity=Math.max(0,.9-k*.5);
-  const way=next.ask==='low'?-1:1,some=next.ask!=='tap'||next.bold;
-  hoop.marks.forEach((o,i)=>{o.visible=some;o.position.set(x,y+way*0+1.02+i*.3+(way>0?.09:-.09)*Math.sin(t*9),.2);o.rotation.z=way>0?0:Math.PI;o.scale.setScalar(.62);o.material.color.copy(next.ask==='tap'?tints.up:c);o.material.opacity=next.ask==='tap'?.75:1});
+ const tints={tap:new T.Color(1.5,1.5,1.5),up:new T.Color(2.1,1.25,.2),bad:new T.Color(2,.3,.15)};
+ const hoop=line&&{ring:face(new T.RingGeometry(.52,.6,40),0xffffff),closing:face(new T.RingGeometry(.53,.6,40),0xffffff)};
+ function sign(p,next,order){
+  const show=next&&next.eta<2.2&&next.left>-.35;for(const o of [hoop.ring,hoop.closing])o.visible=!!show;if(!show)return;
+  const x=next.x,y=next.floor+1.02,k=Math.max(0,next.eta),c=order?order.bad?tints.bad:tints.up:tints.tap,now=k<.13;
+  hoop.ring.position.set(x,y,.2);hoop.closing.position.set(x,y,.2);hoop.closing.scale.setScalar(1+k*1.5);
+  hoop.ring.material.color.copy(now?tints.up:c);hoop.closing.material.color.copy(now?tints.up:c);hoop.ring.material.opacity=order?1:.6;hoop.closing.material.opacity=Math.max(0,.8-k*1.7);
  }
  // Trail behind the runner
  const n=26,path=[],trail=new T.BufferGeometry(),pos=new Float32Array(n*6),fade=new Float32Array(n*2),ids=[];
@@ -54,9 +52,9 @@ export function makeEffects(scene){
   return {pose,parts,blob,fadeIn};
  }
  return {
-  update({p,y,t,dt,camera,next,race,flow,ghostRunner}){
+  update({p,y,t,dt,camera,next,order,race,flow,ghostRunner}){
    gilt.opacity=p.boost>0||flow>=.5?.72+.28*Math.sin(t*7):.3;
-   if(line)sign(p,next,t);
+   if(line)sign(p,next,order);
    const show=!line&&!!next&&next.eta<1.05&&next.left>-.2;goal.visible=closing.visible=show;
    if(show){
     const x=p.x+Math.sin(p.yaw)*next.left,s=p.s+Math.cos(p.yaw)*next.left,k=Math.max(0,next.eta);

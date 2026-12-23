@@ -169,6 +169,7 @@ export function makeSound(){
   }),
   surge:guard(()=>{play('whoosh',.6,.6);play('whoosh',.4,1.5);[57,64,69,76].forEach((m,i)=>bell(m,.11,i*.045,.35))}),
   beep:guard(last=>bell(last?81:69,.13,0,last?.4:.14)),
+  pick:guard(()=>bell(76,.07,0,.12)),
   gate:guard(n=>{bell(n%2?76:79,.08,0,.16,'sine');bell(n%2?84:88,.09,.09,.3,'sine')}),
   summit:guard(()=>[60,67,72,76,79,84].forEach((m,i)=>bell(m,.1,i*.09,.6))),
   finish:guard(won=>(won?[69,72,76,81,84,88]:[72,76,79]).forEach((m,i)=>bell(m,.12,i*.1,.55))),

@@ -150,7 +150,7 @@ function pause(){
  paused=!paused;release();
  $('hud').hidden=paused;$('veil').hidden=!paused;
  if(paused){
-  $('info').innerHTML=line?'Il court tout seul, le drone aussi. <b>Touche</b> quand il entre dans le cercle. <b>Glisse vers le haut</b> : salto, ou passerelle. <b>Glisse vers le bas</b> : passer dessous, ou descendre. <b>Glisse vers l’avant</b> : élan, avec une demi-jauge.':racing?'Passe les colonnes de lumière dans l’ordre, par le chemin que tu veux. <b>Touche FLOW</b> quand l’anneau se ferme : figure rapide. <b>Glisse FLOW vers le haut</b> juste avant : salto risqué, qui remplit bien plus la jauge. <b>ÉLAN</b> en dépense la moitié : tu files et tu franchis les passages aux flèches dorées.':city?'Grimpe jusqu’au drapeau du belvédère, à 11 mètres. Les bords orange et les chevrons montrent où tu peux monter. Cours vers le bord d’un toit pour sauter ; au petit trot, tu te laisses descendre. Touche FLOW quand l’anneau au sol se ferme pour gagner de la vitesse. AUTO fait le tour complet du quartier.':(modern?'V5 · ':'V4 · ')+'Cours librement au stick. Glisse sur le décor pour orienter la caméra.<br><br>AUTO explore la place. Touche Profil pour comparer la V4 et la V5 au ralenti. Reprends le stick pour choisir ta direction.<br><br>Ouvre FIGURES pour voir les gestes et leurs conditions. Tes découvertes sont conservées au redémarrage.';
+  $('info').innerHTML=line?'Il court tout seul, le drone aussi. Choisis chaque figure dès qu’elle s’affiche : <b>touche</b>, <b>glisse vers le haut</b> (salto, passerelle) ou <b>vers le bas</b> (glissade, descente). Touche encore pile dans le cercle pour un « Parfait ». <b>Glisse vers l’avant</b> : élan, avec une demi-jauge.':racing?'Passe les colonnes de lumière dans l’ordre, par le chemin que tu veux. <b>Touche FLOW</b> quand l’anneau se ferme : figure rapide. <b>Glisse FLOW vers le haut</b> juste avant : salto risqué, qui remplit bien plus la jauge. <b>ÉLAN</b> en dépense la moitié : tu files et tu franchis les passages aux flèches dorées.':city?'Grimpe jusqu’au drapeau du belvédère, à 11 mètres. Les bords orange et les chevrons montrent où tu peux monter. Cours vers le bord d’un toit pour sauter ; au petit trot, tu te laisses descendre. Touche FLOW quand l’anneau au sol se ferme pour gagner de la vitesse. AUTO fait le tour complet du quartier.':(modern?'V5 · ':'V4 · ')+'Cours librement au stick. Glisse sur le décor pour orienter la caméra.<br><br>AUTO explore la place. Touche Profil pour comparer la V4 et la V5 au ralenti. Reprends le stick pour choisir ta direction.<br><br>Ouvre FIGURES pour voir les gestes et leurs conditions. Tes découvertes sont conservées au redémarrage.';
  }
 }
 function closeBook(){
@@ -180,8 +180,8 @@ const lessons=['Touche FLOW quand l’anneau se ferme','Flèches jaunes : glisse
 function teach(){
  if(line){
   // One bit per gesture already mastered.
-  if(!p.started||wait>0||p.action||p.up||p.bold){$('tip').style.opacity=!p.started&&wait>9?1:0;return}
-  const say=next&&next.eta<1.7?next.ask==='low'?!(learnt&4)&&'Glisse vers le bas : passe dessous':next.up?!(learnt&2)&&'Glisse vers le haut : monte sur la passerelle':!(learnt&1)?'Touche quand il entre dans le cercle':next.bold&&!(learnt&2)&&'Glisse vers le haut : salto':!(learnt&8)&&game.flow>=surge.cost&&'Glisse vers l’avant : élan';
+  if(!p.started||wait>0||p.action||game.order){$('tip').style.opacity=!p.started&&wait>9?1:0;return}
+  const say=next&&next.eta<1.7?next.ask==='low'?!(learnt&4)&&'Glisse vers le bas : passe dessous':next.up?!(learnt&2)&&'Glisse vers le haut : monte sur la passerelle':!(learnt&1)?'Touche l’écran : il fera la figure affichée':next.bold&&!(learnt&2)&&'Glisse vers le haut : salto':!(learnt&8)&&game.flow>=surge.cost&&'Glisse vers l’avant : élan';
   if(say)$('tip').textContent=say;$('tip').style.opacity=say?1:0;return;
  }
  if(auto||!p.started||wait>0)return;
@@ -193,8 +193,9 @@ function learn(n){if(line)learnt|=[0,1,2,8,4][n];else{if(learnt!==n)return;learn
 const words={parfait:['PARFAIT','#ffd75a'],bien:['BIEN','#ffffff'],faux:['MAUVAIS GESTE','#ff8a6b'],rate:['RATÉ','#ff8a6b'],tot:['TROP TÔT','#ff8a6b'],tard:['TROP TARD','#ff8a6b']};
 function praise(grade){
  const o=$('grade'),[word,color]=words[grade],n=game.combo+(p.action?0:1);
+ if(line&&grade==='bien'){audio.grade(grade,n-1);buzz(8);return}
  o.textContent=word+(grade==='parfait'&&n>1?' ×'+n:'');o.style.color=color;o.classList.remove('on');void o.offsetWidth;o.classList.add('on');
- audio.grade(grade,n-1);if(grade==='parfait')slowly=.14;
+ audio.grade(grade,n-1);if(grade==='parfait'&&!line)slowly=.14;
  buzz(grade==='parfait'?18:grade==='bien'?8:[35,30,45]);
 }
 function finish(){
@@ -286,8 +287,8 @@ function step(dt,frame){
  if(!p.started&&(drive>.01||auto)){p.started=true;$('tip').style.opacity=0;$('level').hidden=$('go').hidden=true}
  const old=p.phase;
  if(racing&&frame&&!game.race.done&&p.started)record.push(pack(frame.steps,frame.delta,drive,dir,pressed));
- const bold=p.bold,{begin,end,grade,gate,finish:over,trip,surge:burst,caught,missed}=tick(game,dt,drive,dir,auto,pressed);pressed=queued;queued=0;
- if(missed)praise('rate');if(caught){audio.trip();buzz([60,40,90]);const ended=game;setTimeout(()=>{if(game===ended)lost()},750)}
+ const bold=p.bold,{begin,end,grade,gate,finish:over,trip,surge:burst,caught,missed,order}=tick(game,dt,drive,dir,auto,pressed);pressed=queued;queued=0;
+ if(order)audio.pick();if(missed)praise('rate');if(caught){audio.trip();buzz([60,40,90]);const ended=game;setTimeout(()=>{if(game===ended)lost()},750)}
  if(burst){audio.surge();buzz(30);learn(line?3:2);$('move').textContent='Élan';moveTime=t+.9}
  if(grade){praise(grade);if(grade==='parfait'||grade==='bien')learn(line?lastMove:0)}
  if(!line&&begin&&bold&&!p.bold)learn(1);
@@ -297,7 +298,7 @@ function step(dt,frame){
  if(begin){
   $('move').textContent=figures[begin][0];moveTime=t+Math.max(1,p.action.duration+.25);audio.move(begin,p,under());
   // A perfect take-off into a big jump hangs for a moment.
-  if(game.kick===1&&['leap','drop','dropflip','twist','gainer','arm'].includes(begin))slowly=.34;
+  if(!line&&game.kick===1&&['leap','drop','dropflip','twist','gainer','arm'].includes(begin))slowly=.34;
  }
  if(end){
   if(!seen.has(end)){seen.add(end);badge();try{localStorage.setItem('flow-plaza-tricks',JSON.stringify([...seen]))}catch{}}
@@ -320,13 +321,28 @@ function aimSun(x,z,y=0){
  for(const axis of [sunX,sunY]){const d=at.dot(axis);at.addScaledVector(axis,Math.round(d/texel)*texel-d)}
  sun.position.copy(at).add(sunWay);
 }
-let climbCam=0,near=1,camX=-99,zoom=1;const thickness=scene.fog?.density;
+// What the coming obstacle offers, written above it; the choice turns gold.
+const says={deck:'Passerelle',down:'Descente'},spot=new T.Vector3();let told='';
+function board(){
+ const o=$('sign'),show=line&&next&&next.eta<2.2&&next.left>-.2&&!paused&&p.started;o.hidden=!show;if(!show)return;
+ const k=game.order?.kind,rows=[];
+ if(next.alt)rows.push(['↑',next.alt,k===moves.bold]);
+ if(next.now)rows.push([next.ask==='low'?'↓':'●',next.now,next.ask==='low'?k===moves.low:k===moves.tap||k===moves.bold&&!next.alt]);
+ if(next.under||p.low)rows.push(['↓','down',k===moves.low]);
+ const html=rows.map(([a,n,on])=>'<p class="'+(on?'on':k?'off':'')+'"><i>'+a+'</i>'+(says[n]??figures[n][0])+'</p>').join('')+(game.order?.bad?'<p class="bad">Mauvais geste</p>':'');
+ if(html!==told)o.innerHTML=told=html;
+ spot.set(next.x,next.floor+2.05,0).project(camera);
+ o.style.transform='translate(-50%,-100%) translate('+((spot.x+1)/2*innerWidth).toFixed(1)+'px,'+((1-spot.y)/2*innerHeight).toFixed(1)+'px)';
+}
+let climbCam=0,near=1,camX=-99,zoom=1,lead0=0,tall=0;const thickness=scene.fog?.density;
 // From the south: the runner on the left third, what comes next on the right.
 function sideView(dt,targetY){
  const a=camera.aspect,wide=clamp((a-.55)/1.15),air=p.action&&['leap','drop','dropflip'].includes(p.action.type)?.07:0;
  zoom=lerp(zoom,1+(p.boost>0?.12:0)+air,exp(2.6,dt));
- const W=(10.8+wide*8.4)*zoom,D=W/a/2/Math.tan(17*Math.PI/180),jump=Math.abs(p.x-camX)>9;
- camX=jump?p.x:lerp(camX,p.x+p.v*.1,exp(10,dt));camY=jump?targetY:lerp(camY,targetY,exp(5,dt));
+ const W=(13+wide*10.2)*zoom,D=W/a/2/Math.tan(17*Math.PI/180),jump=Math.abs(p.x-camX)>9;
+ // Speed is followed slowly, so that only the runner feels the moves; height goes through two easings.
+ lead0=lerp(lead0,p.v,exp(2.5,dt));tall=jump?targetY:lerp(tall,targetY,exp(6,dt));
+ camX=jump?p.x:lerp(camX,p.x+lead0*.1,exp(10,dt));camY=jump?targetY:lerp(camY,tall,exp(6,dt));
  const x=camX+W*.235,y=camY+1.55+(1-wide)*1.2,shake=game.trip>0?.07*Math.sin(t*46)*game.trip:0;
  if(scene.fog)scene.fog.density=thickness*Math.min(1,15/D);
  camera.fov=34;camera.updateProjectionMatrix();camera.position.set(x-D*.15,y+D*.15+shake,D);camera.lookAt(x,y+shake,0);
@@ -368,7 +384,7 @@ function draw(dt){
  if(!gl)aimSun(p.x,-p.s,city?Math.round(camY):0);
  audio.update(dt,p,{flow:game.flow,auto,racing,slow:slowly>0||profile&&slow,hunt:line&&p.started&&!paused?clamp((13-(p.x-game.hunter))/11,.12):0});
  environment(p,t,camera);
- next=auto?null:nextMove(p);
+ next=auto?null:nextMove(p,!game.order||game.order.kind===moves.bold);
  if(line){
   const all=gates.at(-1)[0],[drones,me,shade]=$('dash').children,at=(o,x)=>o.style.left=clamp(x/all)*100+'%';at(drones,Math.max(0,game.hunter));at(me,p.x);shade.hidden=!ghost;if(ghost)at(shade,ghost.g.p.x);
   $('alarm').style.opacity=.75*clamp((7.5-(p.x-game.hunter))/6)*(.65+.35*Math.sin(t*9));$('flow').className=game.flow>=surge.cost&&!(p.boost>0)?'ready':'';
@@ -382,12 +398,12 @@ function draw(dt){
   $('way').firstChild.style.transform='rotate('+(Math.atan2(g[0]-p.x,g[1]-p.s)-heading)*57.3+'deg)';$('way').lastChild.textContent=Math.round(Math.hypot(g[0]-p.x,g[1]-p.s))+' m'+(up>1?' ↑':up<-1?' ↓':'');
  }
  if(gl){
-  effects.update({p,y,t,dt,camera,next,race:game.race,flow:game.flow,ghostRunner:ghost&&game.race.on&&!ghost.g.race.done?ghost.to(game.race.t):null});
+  effects.update({p,y,t,dt,camera,next,order:game.order,race:game.race,flow:game.flow,ghostRunner:ghost&&game.race.on&&!ghost.g.race.done?ghost.to(game.race.t):null});
   crowd.update(p,t,dt,camera);if(line)drone.update(p,game.hunter,t,dt,game.race.caught);
   light.time.value=t;if(life.update(p,t,dt,camera))audio.wings();
   castHero(p.x,y,-p.s);if(line&&Math.abs(camera.position.x+3-shadowAt)>8)stillShadows(camera.position.x+3+Math.min(6,p.v),false);
   image?image.render(scene,camera,clamp((p.v-6.8)/2.2)*(1-sideMix)*(p.boost>0?1.15:.8)*(line?.45:1)):renderer.render(scene,camera);
- }else renderer.render(scene,camera);if(hudTurn=!hudTurn)updateHUD();
+ }else renderer.render(scene,camera);if(hudTurn=!hudTurn)updateHUD();if(line)board();
 }
 reset();
 if(location.hash==="#profil"&&!line)replay(true);

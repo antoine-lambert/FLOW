@@ -5,7 +5,7 @@ import {clips,pace,data} from './gestes-foule.js';
 import {cel,light} from './cel.js';
 import {sunPlan} from './lumiere.js';
 import {objects,city,line} from './arena.js';
-import {lineTables} from './toits.js';
+import {lineTables,along} from './toits.js';
 import {solid} from './city.js';
 const PI=Math.PI,clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),smooth=(a,b,x)=>{const k=clamp((x-a)/(b-a),0,1);return k*k*(3-2*k)};
 const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
@@ -220,7 +220,7 @@ export function cast_(level,height){
  const back=(...p)=>[...p,...p.slice(1,-1).reverse()];
  if(level==='toits'){
   for(const t of terraces)table(t);
-  for(const [x,s,y,a,c,o] of [[2.5,3.4,4.2,PI,'talk'],[3.4,3.1,4.2,-PI/2-.4,'arms'],[29,4.6,4.2,PI,'phone',{wear:['telephone']}],[41.5,4.2,3.9,PI-.4,'arms'],[56,3.6,3.9,PI,'talk'],[84,3.8,4.4,PI,'phone',{wear:['telephone']}],[94,5,4.4,PI,'arms'],[116,3.6,4.4,PI-.5,'talk'],[117,3.2,4.4,-PI/2-.5,'arms'],[131,4,4.4,PI,'arms'],[191.4,3.4,4.5,PI,'talk',{wear:['tablier'],woman:false}],[222,3.7,4.5,PI+.4,'arms'],[232,4,4.5,PI,'phone',{wear:['telephone']}],[248.6,4,7.2,PI,'talk'],[260,3.6,7.2,PI,'arms'],[267.5,3.8,7.8,PI,'phone',{wear:['telephone']}],[291.6,3.6,10.2,PI,'arms'],[301,3.8,10.2,PI,'talk'],[321,3.2,7,PI,'talk'],[324.6,3.4,7,PI+.4,'arms'],[326.4,2.9,7,-PI/2-.5,'talk']])person(x,s,y,a,c,o);
+  for(const [x,s,y,a,c,o] of [[2.5,3.4,4.2,PI,'talk'],[3.4,3.1,4.2,-PI/2-.4,'arms'],[29,4.6,4.2,PI,'phone',{wear:['telephone']}],[41.5,4.2,3.9,PI-.4,'arms'],[56,3.6,3.9,PI,'talk'],[84,3.8,4.4,PI,'phone',{wear:['telephone']}],[94,5,4.4,PI,'arms'],[116,3.6,4.4,PI-.5,'talk'],[117,3.2,4.4,-PI/2-.5,'arms'],[131,4,4.4,PI,'arms'],[191.4,3.4,4.5,PI,'talk',{wear:['tablier'],woman:false}],[222,3.7,4.5,PI+.4,'arms'],[232,4,4.5,PI,'phone',{wear:['telephone']}],[248.6,4,7.2,PI,'talk'],[260,3.6,7.2,PI,'arms'],[267.5,3.8,7.8,PI,'phone',{wear:['telephone']}],[291.6,3.6,10.2,PI,'arms'],[301,3.8,10.2,PI,'talk'],[321,3.2,7,PI,'talk'],[324.6,3.4,7,PI+.4,'arms'],[326.4,2.9,7,-PI/2-.5,'talk']])person(along(x),s,y,a,c,o);
  }else if(level==='ville'){
   for(const t of terraces)table(t);
   person(10.52,-19,0,-PI/2,'arms',{fixed:true,woman:false,wear:['tablier']});
