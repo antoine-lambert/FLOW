@@ -3,21 +3,48 @@ import {mergeGeometries} from './merge.js';
 import {objects,ray,city} from './arena.js';
 import {dressCity} from './ville.js';
 import {cel,celDepth,celSky,inkOf,slabs} from './cel.js';
+// Boxes with cut corners, in real size: their edges catch the light.
+const cuts=new Map();
+function cut(w,h,d){
+ const key=[w,h,d].map(v=>v.toFixed(3)).join();if(cuts.has(key))return cuts.get(key);
+ const c=Math.min(.034,Math.min(w,h,d)*.2),H=[w/2,h/2,d/2],pos=[],nor=[],ids=[];
+ const face=(points,n)=>{
+  const o=pos.length/3,[a,b,e]=points,u=b.map((v,i)=>v-a[i]),v=e.map((q,i)=>q-a[i]);
+  const turned=(u[1]*v[2]-u[2]*v[1])*n[0]+(u[2]*v[0]-u[0]*v[2])*n[1]+(u[0]*v[1]-u[1]*v[0])*n[2]<0;
+  if(turned)points.reverse();const l=Math.hypot(...n);
+  for(const p of points){pos.push(...p);nor.push(...n.map(q=>q/l))}
+  for(let i=2;i<points.length;i++)ids.push(o,o+i-1,o+i);
+ };
+ const at=(axis,s)=>{const p=[0,1,2].map(i=>s[i]*(H[i]-(i===axis?0:c)));return p};
+ for(let a=0;a<3;a++)for(const s of [-1,1]){
+  const b=(a+1)%3,e=(a+2)%3,n=[0,0,0];n[a]=s;
+  face([[-1,-1],[1,-1],[1,1],[-1,1]].map(([i,j])=>{const q=[0,0,0];q[a]=s;q[b]=i;q[e]=j;return at(a,q)}),n);
+  for(const r of [-1,1]){const m=[0,0,0];m[a]=s;m[b]=r;face([[a,-1],[b,-1],[b,1],[a,1]].map(([x,j])=>{const q=[0,0,0];q[a]=s;q[b]=r;q[e]=j;return at(x,q)}),m)}
+ }
+ for(const x of [-1,1])for(const y of [-1,1])for(const z of [-1,1])face([0,1,2].map(a=>at(a,[x,y,z])),[x,y,z]);
+ const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('normal',new T.Float32BufferAttribute(nor,3));g.setIndex(ids);cuts.set(key,g);return g;
+}
 let seed=72931;
 const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296),pick=a=>a[Math.floor(rand()*a.length)];
 export function makeWorld(scene,gpu=true,sunWay){
  const v=new T.Vector3(),q=new T.Quaternion(),m=new T.Matrix4(),scale=new T.Vector3(),e=new T.Euler();
- const cube=new T.BoxGeometry(),cyl=new T.CylinderGeometry(.5,.5,1,10),ball=new T.DodecahedronGeometry(.5,0);
+ const cube=new T.BoxGeometry(),cyl=new T.CylinderGeometry(.5,.5,1,10),ball=new T.DodecahedronGeometry(.5,0),leafy=new T.IcosahedronGeometry(.5,2);
+ {const n=leafy.attributes.normal,a=leafy.attributes.position;for(let i=0;i<n.count;i++){v.fromBufferAttribute(a,i).normalize();n.setXYZ(i,v.x,v.y,v.z)}}
  const colors=new Map(),normal=gpu?cel({vertexColors:true},{ground:true}):new T.MeshLambertMaterial({vertexColors:true}),chalk=0xfff3d9,navy=0x283757,orange=0xff5425;
  // Smallest shape worth an ink line: [thinnest, middle, longest side].
- const line=[.05,.08,.5];let drawn=line,lift=0;
+ const line=[.05,.08,.5];let drawn=line,lift=0,crisp=false,sway=null;
+ const windy=gpu&&cel({vertexColors:true},{ground:true,wind:true}),glass=gpu?c=>c+0x2000000:c=>c,water=gpu?c=>c+0x4000000:c=>c;
  let parts=[],group,hide=[],trees=[],birds=[];
  function add(shape,x,y,s,w,h,d,c,rz=0,rx=0,ry=0){
   q.setFromEuler(e.set(rx,ry,rz));m.compose(v.set(x,y+lift,-s),q,scale.set(w,h,d));
-  const g=shape.clone().applyMatrix4(m);const n=g.attributes.position.count,cs=new Float32Array(n*3);
-  if(!colors.has(c))colors.set(c,new T.Color(c));const col=colors.get(c);
+  const bevel=gpu&&crisp&&shape===cube&&Math.min(w,h,d)>=.09&&Math.max(w,h,d)>=.5&&!(c>0xffffff);
+  const g=bevel?cut(w,h,d).clone().applyMatrix4(m.compose(v,q,scale.set(1,1,1))):shape.clone().applyMatrix4(m);const n=g.attributes.position.count,cs=new Float32Array(n*3);
+  if(!colors.has(c)){const k=new T.Color(c&0xffffff);k.b+=c>0x3ffffff?4:c>0x1ffffff?2:0;colors.set(c,k)}const col=colors.get(c);
   for(let i=0;i<n;i++)col.toArray(cs,3*i);
   g.setAttribute('color',new T.BufferAttribute(cs,3));parts.push(g);
+  // Lighter paint on worn edges: the cut faces come after the six flat ones.
+  if(bevel){const nr=cut(w,h,d).attributes.normal;for(let i=0;i<n;i++)if(Math.max(Math.abs(nr.getX(i)),Math.abs(nr.getY(i)),Math.abs(nr.getZ(i)))<.9)for(let j=0;j<3;j++)cs[i*3+j]=Math.min(1,cs[i*3+j]*1.16+.03)}
+  if(gpu&&sway){const a=g.attributes.position,k=new Float32Array(n);for(let i=0;i<n;i++)k[i]=sway(a.getX(i),a.getY(i),a.getZ(i));g.setAttribute('sway',new T.BufferAttribute(k,1))}
   const [thin,middle,long]=[w,h,d].sort((a,b)=>a-b);
   if(gpu&&drawn&&(shape===cube||shape===cyl||shape===ball)&&thin>=drawn[0]&&middle>=drawn[1]&&long>=drawn[2]){
    // Corners share one direction, so that the line stays closed around hard edges.
@@ -35,8 +62,8 @@ export function makeWorld(scene,gpu=true,sunWay){
  function pole(...a){add(cyl,...a)}
  function orb(...a){add(ball,...a)}
  function flush(cast=true,receive=true,material=normal){
-  if(!parts.length)return;
-  const g=mergeGeometries(parts);group=new T.Mesh(g,material);group.castShadow=cast;group.receiveShadow=receive;if(gpu&&cast)group.customDepthMaterial=celDepth;scene.add(group);parts=[];return group;
+  if(!parts.length)return;if(gpu&&parts.some(p=>p.attributes.sway))material=windy;
+  const g=mergeGeometries(parts);group=new T.Mesh(g,material);group.castShadow=cast;group.receiveShadow=receive;if(gpu&&cast)group.customDepthMaterial=celDepth;scene.add(group);group.matrixAutoUpdate=false;parts=[];return group;
  }
  function texture(paint,w=256,h=256){
   const c=document.createElement('canvas');c.width=w;c.height=h;paint(c.getContext('2d'),w,h);
@@ -97,6 +124,7 @@ export function makeWorld(scene,gpu=true,sunWay){
   box(4.75*Math.cos(a),.018,4.75*Math.sin(a),.14,.014,.39,i%8<2?orange:chalk,0,0,a);
  }
  flush();
+ crisp=true;
  for(const b of objects){
   if(b.look&&['tower','stairs','post'].includes(b.kind))continue;
   lift=b.y||0;
@@ -139,7 +167,7 @@ export function makeWorld(scene,gpu=true,sunWay){
    for(let j=0;j<4;j++)rect(0,1.34+.332*j,0,L,.31,D,j===0?orange:navy);
    for(let k of [-1,1])for(let i of [-1,1])for(let j of [0,.28])rect(i*.21,1.73+j,k*(D/2+.02),.53,.1,.036,chalk,i*.55);
   }else if(kind==='pool'){
-   rect(0,.045,0,L,.09,D,0x26b4c6);
+   rect(0,.045,0,L,.09,D,water(0x26b4c6));
    for(let k of [-1,1]){
     rect(0,.066,k*(D/2-.08),L,.13,.16,sea);rect(k*(L/2-.08),.065,0,.16,.13,D,sea);
    }
@@ -173,20 +201,25 @@ export function makeWorld(scene,gpu=true,sunWay){
  }
  lift=0;
  if(city)drawn=[.05,.3,.9];
- if(city)dressCity({box,pole,orb,tree,palm,flush,rand,pick,trees});
+ if(city)dressCity({box,pole,orb,tree,palm,flush,rand,pick,trees,glass,wave:f=>sway=f});
+ crisp=false;
  // Waterfront buildings, shutters, wrought iron balconies and rooftop furniture.
  const roofs=[0xce6741,0xc05131,0xb74b32,0xda7550],walls=[0xffbd88,0xffe6c6,0xeb9c7e,0xffcf98,0xf08f79,0xffeace,0xffbf84];
  function tree(x,y,s,size=1){
   pole(x,y+size*.7,s,.16,1.5*size,.16,0x705239);
-  orb(x,y+2*size,s,1.12*size,3.8*size,1.13*size,pick([0x346951,0x3e744d,0x517942]));
+  sway=(a,b)=>Math.max(0,b-y-size)*.022;
+  if(gpu)for(let i=0;i<5;i++){const u=i/4;add(leafy,x+Math.sin(i*2.4)*.07*size,y+(.85+u*2.5)*size,s+Math.cos(i*2.4)*.07*size,(1.16-u*.82)*size,(1.5-u*.35)*size,(1.16-u*.82)*size,[0x2f6a4c,0x38784d,0x458650,0x55934f,0x68a052][i],0,0,i)}
+  else orb(x,y+2*size,s,1.12*size,3.8*size,1.13*size,pick([0x346951,0x3e744d,0x517942]));
+  sway=null;
  }
  function palm(x,y,s,r){
   // Arched fronds with irregular edges, each split into lit and shaded halves.
   const phi=(x*.74+s*.31);
-  const sway=Math.cos(phi)*.34;
+  const lean=Math.cos(phi)*.34;
   const trunk=new T.CylinderGeometry(.094,.17,r,8);
-  add(trunk,x+sway/2,y+r*.5,s,1,1,1,0x613e43,-sway/r);
-  for(let i=0;i<8;i++)pole(x+sway*(1-i*.03),y+r*(1-i*.03),s,.219,.055,.22,0x402c3c);
+  add(trunk,x+lean/2,y+r*.5,s,1,1,1,gpu?0x9a6a4e:0x613e43,-lean/r);
+  for(let i=0;i<8;i++)pole(x+lean*(1-i*.03),y+r*(1-i*.03),s,.219,.055,.22,0x402c3c);
+  const top=[x+Math.cos((x*.74+s*.31))*.34,-s];sway=(a,b,c)=>{const d=Math.hypot(a-top[0],c-top[1]);return d*d*.028};
   for(let k=0;k<14;k++){
    let ang=k*2.39+phi,size=(k<8?2.7:1.88)+.48*Math.sin(k*41.4+phi),lift=k<8?1.13:1.47;
    const rows=[],leaves=[];
@@ -205,10 +238,11 @@ export function makeWorld(scene,gpu=true,sunWay){
    }
    g.setAttribute('position',new T.Float32BufferAttribute([...rows,...leaves],3));g.setIndex(faces);g.computeVertexNormals();
    const color=(gpu?[0x2f8a55,0x3f9d50,0x58ab4e,0x2a7c58]:[0x243b51,0x234f54,0x435957,0x35565c])[k%4];
-   add(g,x+sway,y+r,s,1,1,1,color,0,0,ang);
+   add(g,x+lean,y+r,s,1,1,1,color,0,0,ang);
    g.setIndex([...faces].reverse());g.computeVertexNormals();
-   add(g,x+sway,y+r,s,1,1,1,gpu?0x1f6350:0x253550,0,0,ang);
+   add(g,x+lean,y+r,s,1,1,1,gpu?0x1f6350:0x253550,0,0,ang);
   }
+  sway=null;
  }
  function building(x,s,w,d,h,detail=true){
   let sign=-Math.sign(x),front=x+sign*w*.5,wall=pick(walls),roof=pick(roofs),shutter=pick([0x399894,0x3d7680,0x679691,0x6a87a9,0x478b9c]);
@@ -233,7 +267,7 @@ export function makeWorld(scene,gpu=true,sunWay){
   if(detail){
    for(let f of [-1,1])for(let n=0;n<3;n++)for(let j=-w*.5+1.6;j<w*.5-1;j+=2.9){
     const cy=h-2.05-n*3.22;
-    box(x+j,cy,s+f*(d*.5+.027),1.03,1.77,.13,n===0&&j<0?0xffbe75:0x394765);
+    box(x+j,cy,s+f*(d*.5+.027),1.03,1.77,.13,n===0&&j<0?0xffbe75:glass(0x394765));
     box(x+j,cy,s+f*(d*.5+.111),.046,1.76,.04,0xffd5ac);
     box(x+j,cy+.36,s+f*(d*.5+.111),1,.046,.04,0xffd5ac);
     for(let k of [-1,1])box(x+j+k*.8,cy,s+f*(d*.5+.02),.45,1.77,.127,shutter);
@@ -251,7 +285,7 @@ export function makeWorld(scene,gpu=true,sunWay){
   for(let lvl=0;lvl<(detail?5:3);lvl++){
    let t=h-2.05-lvl*3.22;
    for(let i=-d*.5+1.55;i<d*.5-1;i+=3.05){
-    box(front,t,s+i,.1,1.89,1.06,0x344c6c);
+    box(front,t,s+i,.1,1.89,1.06,glass(0x344c6c));
     if(detail){
      for(let k of [-1,1])box(front+sign*.06,t,s+i+k*.85,.13,1.91,.51,shutter);
      box(front+sign*.09,t,s+i,.05,1.9,.065,chalk);
@@ -267,7 +301,7 @@ export function makeWorld(scene,gpu=true,sunWay){
     }
    }
    for(let i=-w*.5+1.45;i<w*.5-.8;i+=2.9){
-    box(x+i,t,s-d/2,1.05,1.8,.12,0x394765);
+    box(x+i,t,s-d/2,1.05,1.8,.12,glass(0x394765));
     if(detail){for(let k of [-1,1])box(x+i+k*.8,t,s-d/2,.45,1.83,.13,shutter);box(x+i,t-.96,s-d/2,1.36,.14,.29,chalk)}
    }
   }
@@ -304,7 +338,7 @@ export function makeWorld(scene,gpu=true,sunWay){
  // Headland and the marina.
  drawn=null;
  box(0,-15,75,54,1,285,0x8b8884);
- box(0,-15.5,50,850,.55,850,0x36b2c2);flush(false,false);
+ box(0,-15.5,50,850,.55,850,water(0x36b2c2));flush(false,false);
  for(let i=0;i<55;i++){
   let x=33+rand()*80,s=rand()*265;
   orb(x,-14.9,s,2.4,1.6,6,chalk);pole(x,-10.9,s,.09,8,.09,chalk);

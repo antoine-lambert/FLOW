@@ -1,11 +1,11 @@
 import {BufferGeometry,BufferAttribute} from './three.module.min.js';
 export function mergeGeometries(parts){
  const g=new BufferGeometry(),count=parts.reduce((s,p)=>s+p.attributes.position.count,0);
- for(let k of ['position','normal','color']){
-  const a=new Float32Array(count*3);
+ for(let k of ['position','normal','color',...(parts.some(p=>p.attributes.sway)?['sway']:[])]){
+  const wide=k==='sway'?1:3,a=new Float32Array(count*wide);
   let ofs=0;
-  for(let p of parts){const v=p.attributes[k].array;a.set(v,ofs);ofs+=v.length}
-  g.setAttribute(k,new BufferAttribute(a,3));
+  for(let p of parts){const v=p.attributes[k]?.array;if(v)a.set(v,ofs);ofs+=p.attributes.position.count*wide}
+  g.setAttribute(k,new BufferAttribute(a,wide));
  }
  const ids=[];let offset=0;
  for(let p of parts){

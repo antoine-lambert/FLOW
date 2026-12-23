@@ -3,7 +3,7 @@ import {cityObjects,summit} from './quartier.js';
 import {surface} from './city.js';
 const chalk=0xfff3d9,navy=0x283757,orange=0xff5425,terra=0xcd6344,sea=0x286070;
 const towers=cityObjects.filter(o=>o.kind==='tower'||o.kind==='stairs');
-export function dressCity({box,pole,orb,tree,palm,flush,rand,pick,trees}){
+export function dressCity({box,pole,orb,tree,palm,flush,rand,pick,trees,glass,wave}){
  const walls=[0xffbd88,0xffe0b4,0xeb9c7e,0xffcf98,0xf08f79,0xf7d9b0],shutters=[0x399894,0x3d7680,0x6a87a9,0x478b9c,0x4f8a62];
  const covered=(x,s,y)=>towers.some(o=>Math.abs(x-o.x)<o.w/2&&Math.abs(s-o.s)<o.d/2&&y>o.y&&y<o.y+o.h);
  // The four sides of a block; "put" draws on one of them, i running along it.
@@ -45,14 +45,14 @@ export function dressCity({box,pole,orb,tree,palm,flush,rand,pick,trees}){
     if(shop&&clear(i)){
      if((k+b.id)%3===0){put(i,1.08,.03,1.02,2.16,.08,shutter);put(i,2.2,.05,1.3,.14,.16,chalk);put(i+.32,1.05,.09,.07,.07,.05,0xffce6a)}
      else if((k+b.id)%3===1){
-      put(i,1.22,.02,1.9,1.5,.07,0x394765);put(i,.44,.05,2.1,.14,.2,chalk);
+      put(i,1.22,.02,1.9,1.5,.07,glass(0x394765));put(i,.44,.05,2.1,.14,.2,chalk);
       for(let j=0;j<7;j++){put(i+(j-3)*.31,2.42,.25,.31,.06,.5,j%2?chalk:b.id%2?0xf66c45:0x24968c);put(i+(j-3)*.31,2.3,.49,.31,.2,.04,j%2?chalk:b.id%2?0xf66c45:0x24968c)}
-     }else{put(i,1.55,.02,.9,1.1,.08,0x394765);for(const j of [-1,1])put(i+j*.68,1.55,.03,.4,1.14,.1,shutter)}
+     }else{put(i,1.55,.02,.9,1.1,.08,glass(0x394765));for(const j of [-1,1])put(i+j*.68,1.55,.03,.4,1.14,.1,shutter)}
     }
     const from=b.y?.5:2.75,room=b.h-.35-from,rows=Math.max(1,Math.round(room/2.4)),span=room/rows,H=Math.min(1.6,span-.4);
     if(b.h>3)for(let r=0;r<rows;r++){
      const y=b.y+from+(r+.5)*span;if(!open(i,y-H/2)||!open(i,y+H/2)||used.some(u=>Math.abs(u-i)<1.5&&top-y<2.4))continue;
-     put(i,y,.02,.95,H,.08,rand()<.18?0xffbe75:0x394765);put(i,y,.07,.05,H,.04,0xffd5ac);
+     put(i,y,.02,.95,H,.08,rand()<.18?0xffbe75:glass(0x394765));put(i,y,.07,.05,H,.04,0xffd5ac);
      for(const j of [-1,1])put(i+j*.74,y,.03,.44,H+.04,.1,shutter);
      put(i,y-H/2-.07,.07,1.4,.12,.22,chalk);
      if(H>1.2&&rand()<.4){put(i,y-H/2+.06,.22,.95,.22,.28,terra);for(const j of [-.3,0,.3]){const [x,s]=side.at(i+j,.22);orb(x,y-H/2+.24,s,.34,.3,.34,pick([0x4d9a3f,0x3f8250,0xf66555]))}}
@@ -161,16 +161,20 @@ export function dressCity({box,pole,orb,tree,palm,flush,rand,pick,trees}){
  }
  // Washing lines and bunting across the alleys, below the jumps.
  const cloth=[0xffffff,0xf66c45,0x5aa7d6,0xffce6a,0xf3b0a0];
+ flush();
  for(const [x0,x1,s,y] of [[-8,-5,-1.4,3.7],[-8,-5,3.2,3.5],[-8.4,-6,15.5,2.95],[-8.4,-6,11,3.05]]){
   box((x0+x1)/2,y,s,x1-x0,.025,.025,navy);
+  wave((a,b)=>Math.max(0,y-b)*.16);
   for(let x=x0+.4;x<x1-.3;x+=.52)box(x,y-.3-(rand()*.1),s,.4,.55+rand()*.2,.03,pick(cloth));
+  wave(null);
  }
- for(const [x,s0,s1,y] of [[8.5,11,19,3.9]])for(let s=s0;s<s1;s+=.5)box(x+Math.sin(s*3)*.02,y-.2,s,.03,.32,.3,pick(cloth));
+ for(const [x,s0,s1,y] of [[8.5,11,19,3.9]])for(let s=s0;s<s1;s+=.5){wave((a,b)=>Math.max(0,y-.02-b)*.2);box(x+Math.sin(s*3)*.02,y-.2,s,.03,.32,.3,pick(cloth));wave(null)}
  // Crates, planters and a mural to break the long walls.
  const crate=(x,s,y=0,k=.6)=>{box(x,y+k/2,s,k,k,k,0xd99a5c);box(x,y+k/2,s,k+.03,.08,k+.03,0xa9693f)};
  crate(17.6,-19.3);crate(17.7,-18.6,0,.5);crate(-7.6,-8.3);crate(6.6,-3.4);crate(6.6,-2.7,0,.5);
  // The flag that marks the summit.
  pole(-26.3,summit.y+2,-8.3,.1,4,.1,navy);orb(-26.3,summit.y+4.05,-8.3,.22,.22,.22,0xffce6a);
+ wave(a=>Math.max(0,a+26.3)*.09);
  for(let i=0;i<5;i++)box(-26.3+.2+i*.3,summit.y+3.5+Math.sin(i*1.1)*.05,-8.3,.31,.84,.04,i%2?chalk:orange);
- flush();
+ wave(null);flush();
 }

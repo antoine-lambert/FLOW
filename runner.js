@@ -392,7 +392,7 @@ export function athlete(scene,gpu){
   if(dress)dress(t,{modern,run,tuck,air:w,type,yaw:p.yaw});
   const below=city?floorAt(x,s,y-.45,0):base;
   shadow.position.set(x,below+.029,-s);shadow.visible=true;
-  shadow.material.opacity=clamp(1.9-y+below)*.74;
+  shadow.material.opacity=clamp(1.9-y+below)*(gpu?.4:.74);
   return y;
  }
 }

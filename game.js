@@ -7,25 +7,56 @@ import {sight} from './city.js';
 import {spawn,travel} from './control.js';
 import {figures,notebook} from './book.js';
 import {athlete} from './runner.js';
-import {haze} from './cel.js';
+import {haze,light,sunWay as sunCel,bakedLight,celDepth} from './cel.js';
+import {loadLight} from './lumiere.js';
+import {makeImage} from './image.js';
+import {makeLife} from './vie.js';
 const $=id=>document.getElementById(id);
 const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(x,b)),lerp=(x,y,k)=>x+(y-x)*k,exp=(a,dt)=>1-Math.exp(-a*dt),ease=x=>clamp(x)**2*(3-2*clamp(x));
 const scene=new T.Scene(),camera=new T.PerspectiveCamera(57,1,.085,465);
 let renderer;
-const gl=$('view').getContext('webgl2',{antialias:true,powerPreference:'high-performance'});
+const gl=$('view').getContext('webgl2',{antialias:false,powerPreference:'high-performance'});
 renderer=gl?new T.WebGLRenderer({canvas:$('view'),context:gl,antialias:true}):software($('view'));
-renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFShadowMap;
+renderer.shadowMap.enabled=true;renderer.shadowMap.type=gl?T.BasicShadowMap:T.PCFShadowMap;
 scene.fog=gl?new T.FogExp2(haze,.0085):new T.FogExp2(0xffae88,.014);
-const ambient=gl?new T.HemisphereLight(0xbcc4ff,0x9d95ec,1.62):new T.HemisphereLight(0xffe6ea,0xb7b7f4,1.48);scene.add(ambient);
-const sun=gl?new T.DirectionalLight(0xffedd0,2.3):new T.DirectionalLight(0xffc183,3.54),sunWay=gl?new T.Vector3(13,20,-19):new T.Vector3(12,14,-23);
+const ambient=gl?new T.HemisphereLight(0x9db0ff,0x8f86e0,1.02):new T.HemisphereLight(0xffe6ea,0xb7b7f4,1.48);scene.add(ambient);
+const sun=gl?new T.DirectionalLight(0xffdca6,2.25):new T.DirectionalLight(0xffc183,3.54),sunWay=gl?sunCel:new T.Vector3(12,14,-23);
 sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);Object.assign(sun.shadow.camera,{left:-19,right:19,bottom:-19,top:19,near:.1,far:90});sun.shadow.normalBias=.026;sun.shadow.bias=-.00019;
 scene.add(sun,sun.target);
-const environment=makeWorld(scene,!!gl,sunWay),pose=athlete(scene,!!gl);
+const environment=makeWorld(scene,!!gl,sunWay);
+if(gl)stillShadows();
+const before0=new Set(scene.children),pose=athlete(scene,!!gl),image=gl&&makeImage(renderer,sunWay),life=gl&&makeLife(scene,city?'ville':'place');
+if(gl)loadLight(city?'ville':'place').then(d=>d&&bakedLight(d)).catch(()=>{});
+// The scenery never moves: its shadows are drawn once, for the whole level, at start.
+function stillShadows(){
+ const c=sun.shadow.camera,a=new T.Vector3(),way=sunWay.clone().normalize(),x=new T.Vector3(0,1,0).cross(way).normalize(),y=way.clone().cross(x);
+ let u=0,v0=1e9,v1=-1e9;
+ for(const i of [-31,31])for(const j of [-31,31])for(const h of [0,17]){a.set(i,h,j);u=Math.max(u,Math.abs(a.dot(x)));v0=Math.min(v0,a.dot(y));v1=Math.max(v1,a.dot(y))}
+ const middle=y.clone().multiplyScalar((v0+v1)/2);
+ sun.target.position.copy(middle);sun.position.copy(middle).addScaledVector(way,70);sun.target.updateMatrixWorld();
+ Object.assign(c,{left:-u,right:u,bottom:(v0-v1)/2,top:(v1-v0)/2,near:1,far:150});c.updateProjectionMatrix();
+ const wide=Math.min(3072,renderer.capabilities.maxTextureSize);sun.shadow.mapSize.set(wide,wide);sun.shadow.normalBias=.045;sun.shadow.bias=-.0003;
+ renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=true;
+ renderer.setSize(8,8,false);renderer.render(scene,camera);
+}
+// The runner casts a small, sharp shadow of their own.
+const hero=[],heroEye=new T.OrthographicCamera(-1.7,1.7,1.7,-1.7,1,45),heroSpot=gl&&new T.WebGLRenderTarget(512,512),toUnit=new T.Matrix4().set(.5,0,0,.5,0,.5,0,.5,0,0,.5,.5,0,0,0,1);
+if(gl){
+ for(const o of scene.children)if(!before0.has(o))o.traverse(m=>{if(m.isSkinnedMesh){m.castShadow=false;m.layers.enable(1);hero.push(m)}});
+ heroEye.layers.set(1);light.heroMap.value=heroSpot.texture;
+}
+function castHero(x,y,z){
+ heroEye.position.copy(sunWay).normalize().multiplyScalar(14).add(tmp.set(x,y,z));heroEye.lookAt(x,y,z);heroEye.updateMatrixWorld();
+ light.heroMatrix.value.copy(toUnit).multiply(heroEye.projectionMatrix).multiply(heroEye.matrixWorldInverse);
+ renderer.setRenderTarget(heroSpot);renderer.setClearColor(0xffffff,1);scene.overrideMaterial=celDepth;const fog=scene.fog;scene.fog=null;
+ renderer.render(scene,heroEye);scene.overrideMaterial=null;scene.fog=fog;renderer.setRenderTarget(null);
+}
+const tmp=new T.Vector3();
 let density=1.6;
 function size(){
  const w=innerWidth,h=innerHeight;camera.aspect=w/h;
  renderer.setPixelRatio(Math.min(devicePixelRatio,density,Math.sqrt(1760000/(w*h))));
- renderer.setSize(w,h,false);camera.updateProjectionMatrix();
+ renderer.setSize(w,h,false);camera.updateProjectionMatrix();image&&image.resize();
 }
 size();addEventListener('resize',size);
 let audio,sound=true;
@@ -170,8 +201,8 @@ function step(dt){
  }
  if(end){
   if(!seen.has(end)){seen.add(end);badge();try{localStorage.setItem('flow-plaza-tricks',JSON.stringify([...seen]))}catch{}}
-  fx(139,.136,.085);
- }else if(!p.action&&Math.floor(old/Math.PI)!==Math.floor(p.phase/Math.PI))fx(120,.064,.043);
+  fx(139,.136,.085);life&&life.puff(p.x,p.floor,p.s,end==='climb'?.3:.95);
+ }else if(!p.action&&Math.floor(old/Math.PI)!==Math.floor(p.phase/Math.PI)){fx(120,.064,.043);if(life&&p.v>3)life.puff(p.x,p.floor,p.s,.25+p.v*.02,Math.sin(p.yaw)*2,Math.cos(p.yaw)*2)}
  if(city&&!top&&!p.action&&p.floor>=summit.y-.1){top=true;$('move').textContent='Belvédère atteint';moveTime=t+2.4;fx(220,.4,.09,2)}
  waitLook=Math.max(0,waitLook-dt);
  sideMix=lerp(sideMix,profile?1:0,exp(5.3,dt));
@@ -218,8 +249,13 @@ function draw(dt){
  const ahead=1.94-sideMix*1.53,lead=sideMix*(1.08-portrait*.52);
  camera.lookAt(p.x+dx*ahead-ds*shoulder*.24+Math.sin(p.yaw)*lead,camY+1.01+portrait*.11+arc*.045,-p.s-ds*ahead-dx*shoulder*.24-Math.cos(p.yaw)*lead);
  camera.rotateZ(-.026*p.turn);
- aimSun(p.x,-p.s,city?Math.round(camY):0);
- environment(p,t,camera);renderer.render(scene,camera);if(hudTurn=!hudTurn)updateHUD();
+ if(!gl)aimSun(p.x,-p.s,city?Math.round(camY):0);
+ environment(p,t,camera);
+ if(gl){
+  light.time.value=t;if(life.update(p,t,dt,camera))fx(520,.12,.03,1.6);
+  castHero(p.x,y,-p.s);
+  image?image.render(scene,camera,clamp((p.v-6.8)/1.6)*(1-sideMix)*.8):renderer.render(scene,camera);
+ }else renderer.render(scene,camera);if(hudTurn=!hudTurn)updateHUD();
 }
 reset();
 if(location.hash==="#profil")replay(true);
@@ -240,6 +276,7 @@ function frame(now){
   if(frames>=40){
    // Below about 46 images per second, try fewer pixels; undo it if that was not the limit.
    if(before&&total>before*.93){settled=true;setDensity(prior)}
+   else if(total>(gl?.86:1.35)&&density<=.81&&image?.rich){image.simple()}
    else if(total>(gl?.86:1.35)&&density>.81){before=total;prior=density;setDensity(Math.max(.8,density*.8))}
    else before=0;
    frames=total=0;
