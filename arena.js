@@ -1,6 +1,9 @@
 // Plan coordinates use x for east and s for north. The renderer uses z = -s.
 export const limit=28.65;
-export const objects=[
+import {cityObjects} from './quartier.js';
+// The level is chosen by the address: ?niveau=ville opens the old town.
+export const city=typeof location!=='undefined'&&/niveau=ville/.test(location.search);
+const plaza=[
  [0,-20,'wall',4.4,.62],[0,-10,'rail',4.8,.18],[0,0,'tower',5.6,5.6],[0,11,'gate',4.8,1.05],[0,20,'pool',5,2.4],
  [-20,-20,'bench',4,.68],[-10,-19,'tower',4.5,4.2],[10,-20,'garden',.98,4.7],[20,-20,'rail',5,.18],
  [-20,-10,'gate',4.4,1],[-10,-9,'wall',.62,4.4],[10,-10,'bench',4.2,.7],[20,-10,'pool',5,2.3],
@@ -9,6 +12,7 @@ export const objects=[
  [-20,20,'wall',4.7,.64],[-10,20,'pool',2.4,4.8],[10,20,'tower',4.6,4.5],[20,20,'bench',4.3,.73],
  [-6,-25,'rail',.18,3.8],[6,25,'rail',.18,3.8],[-25,-5,'bench',.66,3.45],[25,6,'wall',.65,3.4]
 ].map(([x,s,kind,w,d],id)=>({id,x,s,kind,w,d,h:({tower:id===2?2.45:2.08,wall:.98,rail:1.12,bench:.53,gate:2.52,pool:.12,garden:.78})[kind]}));
+export const objects=city?cityObjects:plaza;
 export const clamp=(x,a,b)=>Math.max(a,Math.min(x,b));
 export const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
 export const inside=(x,s,b,r=0)=>Math.abs(x-b.x)<b.w/2+r&&Math.abs(s-b.s)<b.d/2+r;
@@ -30,17 +34,21 @@ export function findObstacle(p,dx,ds){
   if(Math.abs(p.x-b.x)>7||Math.abs(p.s-b.s)>7)continue;
   const hit=ray(p.x,p.s,dx,ds,b);
   if(!hit||hit.a<-.04||hit.a>4.5||pick&&hit.a>pick.a)continue;
-  const trigger=({pool:1.45,wall:1.59,bench:1.27,garden:1.48,gate:2.12,tower:1.84,rail:1.72})[b.kind];
-  // Long vaults leave earlier, so that the hips are high enough over the edge.
-  const early=p.modern?{kong:.3,speed:.15,rail:.3,split:.2,wheel:.15}[pickType(b,p.v,Math.abs(b.w>b.d?dx:ds),true)]??0:0;
-  pick={...hit,trigger:trigger+early};
+  pick={...hit,trigger:reachOf(b,p,dx,ds)};
  }
  return pick;
+}
+// Distance from which a move starts.
+export function reachOf(b,p,dx,ds){
+ const trigger=({pool:1.45,wall:1.59,bench:1.27,garden:1.48,gate:2.12,tower:1.84,rail:1.72})[b.kind];
+ // Long vaults leave earlier, so that the hips are high enough over the edge.
+ const early=p.modern?{kong:.3,speed:.15,rail:.3,split:.2,wheel:.15}[pickType(b,p.v,Math.abs(b.w>b.d?dx:ds),true)]??0:0;
+ return trigger+early;
 }
 // Moves added after V4 start from the same obstacles, with narrower conditions.
 const extra=(b,speed,slant)=>{
  if(b.kind==='garden'&&speed>=4.2&&slant>.36&&slant<.9)return 'wheel';
- if(b.kind==='pool'&&speed>=5.4&&slant<=.39&&b.x===-20)return 'gainer';
+ if(b.kind==='pool'&&speed>=5.4&&slant<=.39&&(b.x===-20||b.x===-15.4))return 'gainer';
 };
 const leave=(b,speed)=>speed<4.2?'soft':speed>5.2&&b.id!==2?'dropflip':'drop';
 // Running along a tower: one step on its wall, unless the wall ends too soon.
@@ -62,7 +70,7 @@ const pickType=(b,speed,slant,modern)=>{
  case 'tower':return 'climb';
  case 'gate':return 'slide';
  case 'bench':return speed<4.2?'step':slant>.41?'split':'jump';
- case 'pool':return speed<5.4?'precision':slant>.39?'sideflip':b.x===20?'twist':'flip';
+ case 'pool':return speed<5.4?'precision':slant>.39?'sideflip':b.x===20||b.x===18.6?'twist':'flip';
  }
 };
 export function plan(p,hit){
@@ -111,7 +119,7 @@ export function plan(p,hit){
   if(p.modern)duration={kong:.64,speed:.58,reverse:.66,rail:.64,split:.5,jump:.54,lazy:.6,wheel:.72}[type]??duration;
  }
  // Never land inside a neighbour: bring the landing back toward the straight line.
- if(!hit.drop&&type!=='climb'&&p.modern)for(let i=0;i<24&&objects.some(o=>o!==b&&inside(tx,ts,o,.3));i++){
+ if(!hit.drop&&type!=='climb'&&p.modern)for(let i=0;i<24&&objects.some(o=>o.id!==b.id&&(!city||o.y+o.h>p.floor+.35&&o.y<p.floor+1.9)&&inside(tx,ts,o,.3));i++){
   if(cross)tx-=Math.sign(tx-X)*Math.min(.15,Math.abs(tx-X));else ts-=Math.sign(ts-S)*Math.min(.15,Math.abs(ts-S));
  }
  tx=clamp(tx,-limit,limit);ts=clamp(ts,-limit,limit);
@@ -154,12 +162,12 @@ export function advance(p,dt){
   const pull=k*(w.face-w.n*.6-(w.onX?a.x+(a.tx-a.x)*.385:a.s+(a.ts-a.s)*.385));
   if(w.onX)p.x=here+pull;else p.s=here+pull;
  }
- if(a.type==='climb'&&dist>b.s)p.floor=b.h;
- if(a.down&&dist>b.s)p.floor=0;
+ if(a.type==='climb'&&dist>b.s)p.floor=b.y+b.h;
+ if(a.down&&dist>b.s||a.fall&&dist>Math.max(b.s,a.length*.5))p.floor=a.land??0;
  if(u>=1){
   // Spend the time left in this tick on the ground instead of dropping it.
   const rest=a.exit*(a.t-a.duration);
-  p.x=clamp(a.tx+a.dx*rest,-limit,limit);p.s=clamp(a.ts+a.ds*rest,-limit,limit);p.v=a.exit;p.top=a.type==='climb'?a.target:null;p.floor=p.top?.h||0;p.action=null;
+  p.x=clamp(a.tx+a.dx*rest,-limit,limit);p.s=clamp(a.ts+a.ds*rest,-limit,limit);p.v=a.exit;p.top=a.type==='climb'&&!city?a.target:null;p.floor=a.land??(p.top?.h||0);p.action=null;
  }
  return u;
 }

@@ -1,5 +1,7 @@
 // FLOW — locomotion and contact planning. Distances in metres, angles in radians.
 import * as T from './three.module.min.js';
+import {city} from './arena.js';
+import {surface} from './city.js';
 const pi=Math.PI, turn=pi*2, sat=x=>Math.max(0,Math.min(x,1));
 const mix=(a,b,t)=>a+(b-a)*t, smooth=x=>sat(x)**2*(3-2*sat(x));
 const pulse=(u,a,b,c,d)=>smooth((u-a)/(b-a))*smooth((d-u)/(d-c));
@@ -25,7 +27,8 @@ export function footfall(p,hit,ds){
   const capture=mix(.26,.13,smooth((p.v-1.1)/3.45));
   if(p.pins[k]?.index===index&&q>=-capture)continue;
   const lead=-q*p.stride,dx=Math.sin(p.yaw),ds=Math.cos(p.yaw);
-  p.pins[k]={index,x:p.x+dx*lead+ds*k*.099,s:p.s+ds*lead-dx*k*.099,yaw:p.yaw};
+  const pin=p.pins[k]={index,x:p.x+dx*lead+ds*k*.099,s:p.s+ds*lead-dx*k*.099,yaw:p.yaw};
+  if(city){const y=surface(pin.x,pin.s,p.floor,.6);pin.y=y<p.floor-.6?p.floor:y}
  }
 }
 export function takeOff(p,a){
@@ -33,7 +36,7 @@ export function takeOff(p,a){
  const support=Math.round((p.phase-.61)/pi);
  a.driving=support%2===0?-1:1;
  // Foot that reaches forward on the way out. Flip parity for the second step.
- const lead=['speed','rail','step','jump','lazy','dash'].includes(a.type)?a.side:a.driving;
+ const lead=['speed','rail','step','jump','leap','lazy','dash'].includes(a.type)?a.side:a.driving;
  let touchdown=Math.round((p.phase+turn*a.length/p.stride+.365)/pi);
  if((touchdown%2===0?1:-1)!==lead)touchdown++;
  a.phase1=touchdown*pi-(rise(a)?.5:.365);
@@ -86,6 +89,7 @@ const vaultArc=u=>u<thrust?launchV*u*u/(2*thrust):launchV*(u-thrust/2)-fallG*(u-
 // Height added to the hips by each jump, or 0 when it does not end in a fall.
 export function rise(a){
  switch(a.type){
+ case 'leap':return a.lift;
  case 'kong':return .65;
  case 'speed':return .74;
  case 'lazy':return a.modern?.935:.921;
@@ -105,7 +109,7 @@ export function rise(a){
 const hopOf=a=>a.type==='dropflip'?.5*a.duration*4.4:.16;
 const sail=(a,u)=>.87+hopOf(a)*u-(a.b.h-.06+hopOf(a))*u*u;
 export const fallSpeed=a=>['soft','dropflip'].includes(a.type)?(2*(a.b.h-.06)+hopOf(a))/a.duration:
- rise(a)*(fallG*(1-thrust)-launchV)/a.duration;
+ (rise(a)*(fallG*(1-thrust)-launchV)-(a.fall||0)/.94)/a.duration;
 // Hip height above the ground through the roll, and its even rotation.
 const rollPath=[[-.1,1.45],[0,.93],[.05,.75],[.11,.635],[.18,.585],[.26,.597],[.36,.575],[.46,.543],[.54,.4],[.6,.27],[.66,.185],[.71,.185],[.77,.25],[.87,.41],[1,.58]];
 // The runner leaves the roll still crouched and finishes rising in stride.
@@ -126,6 +130,8 @@ export function motion(a,u,neutral,pose){
  const ballistic=()=>mix(neutral+bob(airborne(a,u))-bob(u<.5?a.phase0:a.phase1),at,air)+rise(a)*vaultArc(u);
 
  if(rise(a))y=ballistic();
+ // A landing higher or lower than the launch.
+ if(a.fall)y+=a.fall*(u<.12?u*u/.2256:(u-.06)/.94);
  if(type==='kong'){
   // Dive, load both palms, then extend the arms and send the feet through.
   const diveIn=pulse(u,0,.34,.411,.64);
@@ -140,9 +146,9 @@ export function motion(a,u,neutral,pose){
   lean=mix(lean,-.84,air);
   twist=-k*.24*air;
   grip=pulse(u,.16,.32,.412,.544);
- }else if(type==='jump'||type==='precision'){
+ }else if(type==='jump'||type==='leap'||type==='precision'){
   lean+=air*(-.126+.21*Math.sin(u*pi));
-  twist=(type==='jump'?-.35*k*Math.cos(pi*u):.07*k)*air;
+  twist=(type!=='precision'?-.35*k*Math.cos(pi*u):.07*k)*air;
  }else if(type==='dash'){
   y+=.18*pulse(u,.05,.24,.28,.5);
  }else if(type==='split'){
@@ -215,7 +221,7 @@ export function flightLimb(a,u,lead,tuck,values){
   b0=lead?-.76-.73*release:1.29-2.14*release;
   d=lead?.98-.57*release:.34;f=lead?.36+.85*tuck:.52;
   shoe=lead?-.28+.36*out:-.97;break;
- case 'jump':
+ case 'jump':case 'leap':
   h=lead?1.54-.68*out:-.47+.28*out;
   n=lead?-1.72+1.18*release:-.52-.92*release;
   b0=lead?-1.35+.91*out:1.59-1.42*out;d=lead?.77:.52+.38*out;

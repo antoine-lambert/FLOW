@@ -19,6 +19,8 @@ export const figures={
  gainer:['Gainer','Cours droit sur le bassin de l’ouest : le salto part en arrière.'],
  dropflip:['Salto en contrebas','Sors d’une des petites plateformes à pleine vitesse.'],
  soft:['Saut de fond amorti','Quitte une plateforme au petit trot.'],
+ leap:['Saut de toit en toit','Vieille ville : cours vers le bord d’un toit, face à un autre toit proche.'],
+ arm:['Saut de bras','Vieille ville : saute un vide vers un mur plus haut et attrape son rebord.'],
  slide:['Glissade','Vise l’ouverture sous un portique bleu.']
 };
 const groups=[

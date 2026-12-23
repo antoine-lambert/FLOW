@@ -1,7 +1,9 @@
 import {software} from './soft.js';
 import * as T from './three.module.min.js';
 import {makeWorld} from './world.js';
-import {objects,wrap} from './arena.js';
+import {objects,wrap,city} from './arena.js';
+import {summit} from './quartier.js';
+import {sight} from './city.js';
 import {spawn,travel} from './control.js';
 import {figures,notebook} from './book.js';
 import {athlete} from './runner.js';
@@ -43,15 +45,24 @@ try{saved=JSON.parse(localStorage.getItem('flow-plaza-tricks')||'[]')}catch{}
 const seen=new Set(Array.isArray(saved)?saved.filter(id=>Object.hasOwn(figures,id)):[]);
 const showEntries=notebook(seen),count=Object.keys(figures).length;
 const palette={tower:'#91a1df',gate:'#fff7ed',pool:'#42e5ed',wall:'#ff845a',garden:'#93df8a',rail:'#ffdf9a',bench:'#d6aa77'};
-$('map').innerHTML=objects.map(b=>'<rect x="'+(b.x-b.w*.5)+'" y="'+(-b.s-b.d*.5)+'" width="'+Math.max(.95,b.w)+'" height="'+Math.max(.95,b.d)+'" rx=".37" fill="'+palette[b.kind]+'"/>').join('')+'<path id="sight" fill="#ffffff49" d="M0 0L-5.3 -9Q0 -11 5.3 -9Z"/><g id="cursor"><path d="M0 -4L3.1 3L0 1.8L-3.1 3Z" fill="#ff491d" stroke="#fff" stroke-width="1"/></g>';
+// In the old town, the lighter the roof, the higher it is.
+const roofTone=b=>'hsl('+(248-b.y*3-b.h*3)+' 45% '+(38+(b.y+b.h)*4)+'%)';
+$('map').innerHTML=objects.filter(b=>b.kind!=='post').sort((a,b)=>city?(a.y+a.h)-(b.y+b.h):0).map(b=>'<rect x="'+(b.x-b.w*.5)+'" y="'+(-b.s-b.d*.5)+'" width="'+Math.max(.95,b.w)+'" height="'+Math.max(.95,b.d)+'" rx=".37" fill="'+(city&&['tower','stairs'].includes(b.kind)?roofTone(b):palette[b.kind])+'"/>').join('')+(city?'<circle cx="'+summit.x+'" cy="'+-summit.s+'" r="1.5" fill="#ff5724" stroke="#fff" stroke-width=".6"/>':'')+'<path id="sight" fill="#ffffff49" d="M0 0L-5.3 -9Q0 -11 5.3 -9Z"/><g id="cursor"><path d="M0 -4L3.1 3L0 1.8L-3.1 3Z" fill="#ff491d" stroke="#fff" stroke-width="1"/></g>';
 function updateHUD(){
  $('sight').setAttribute('transform','translate('+p.x+' '+(-p.s)+') rotate('+(heading*180/Math.PI)+')');
  $('cursor').setAttribute('transform','translate('+p.x+' '+(-p.s)+') rotate('+(p.yaw*180/Math.PI)+')');
  $('move').style.opacity=t<moveTime?'1':'0';
 }
+// The level is part of the address, so switching reloads the page.
+for(const id of ['level','other']){
+ $(id).textContent=city?'Aller à la place ›':'Aller à la vieille ville ›';
+ $(id).onclick=()=>{location.href=location.pathname+(city?'':'?niveau=ville')};
+}
+if(city){$('place').textContent='VIEILLE VILLE';$('tip').textContent='Rejoins le drapeau : stick ou AUTO';$('place').style.letterSpacing='.08em';$('kicker').innerHTML='FLOW &nbsp; / &nbsp; VIEILLE VILLE';document.title='FLOW — Vieille ville'}
+let top=false;
 function badge(){$('meters').textContent=seen.size+' / '+count}
 function renderControls(){
- $('compare').hidden=!profile;
+ $('compare').hidden=!profile;$('version').hidden=city;
  $('profile').setAttribute('aria-pressed',String(profile));
  $('profile').lastChild.textContent=profile?'Retour':'Profil';
  $('version').textContent=modern?'Rejouer en V4':'Rejouer en V5';
@@ -82,7 +93,7 @@ function release(){
 }
 function reset(){
  p=spawn(modern);release();setAuto(false);paused=false;sideMix=heading=camY=camS=moveTime=tilt=waitLook=0;
- $('hud').hidden=false;$('veil').hidden=true;$('tip').style.opacity=1;
+ $('hud').hidden=false;$('veil').hidden=true;$('tip').style.opacity=1;$('level').hidden=false;top=false;
  badge();updateHUD();
 }
 function pause(){
@@ -90,7 +101,7 @@ function pause(){
  paused=!paused;release();
  $('hud').hidden=paused;$('veil').hidden=!paused;
  if(paused){
-  $('info').innerHTML=(modern?'V5 · ':'V4 · ')+'Cours librement au stick. Glisse sur le décor pour orienter la caméra.<br><br>AUTO explore la place. Touche Profil pour comparer la V4 et la V5 au ralenti. Reprends le stick pour choisir ta direction.<br><br>Ouvre FIGURES pour voir les gestes et leurs conditions. Tes découvertes sont conservées au redémarrage.';
+  $('info').innerHTML=city?'Grimpe jusqu’au drapeau du belvédère, à 11 mètres. Les bords orange et les chevrons montrent où tu peux monter. Cours vers le bord d’un toit pour sauter ; au petit trot, tu te laisses descendre. AUTO fait le tour complet du quartier.':(modern?'V5 · ':'V4 · ')+'Cours librement au stick. Glisse sur le décor pour orienter la caméra.<br><br>AUTO explore la place. Touche Profil pour comparer la V4 et la V5 au ralenti. Reprends le stick pour choisir ta direction.<br><br>Ouvre FIGURES pour voir les gestes et leurs conditions. Tes découvertes sont conservées au redémarrage.';
  }
 }
 function closeBook(){
@@ -151,7 +162,7 @@ function step(dt){
  let a=Number(!!(keys.arrowright||keys.d))-Number(!!(keys.arrowleft||keys.q||keys.a))||sx;
  let b=Number(!!(keys.arrowup||keys.z||keys.w))-Number(!!(keys.arrowdown||keys.s))||sy;
  const drive=clamp((Math.hypot(a,b)-.095)*1.12),dir=anchor+Math.atan2(a,b);
- if(!p.started&&(drive>.01||auto)){p.started=true;$('tip').style.opacity=0}
+ if(!p.started&&(drive>.01||auto)){p.started=true;$('tip').style.opacity=0;$('level').hidden=true}
  const old=p.phase;
  const {begin,end}=travel(p,dt,drive,dir,auto);
  if(begin){
@@ -161,6 +172,7 @@ function step(dt){
   if(!seen.has(end)){seen.add(end);badge();try{localStorage.setItem('flow-plaza-tricks',JSON.stringify([...seen]))}catch{}}
   fx(139,.136,.085);
  }else if(!p.action&&Math.floor(old/Math.PI)!==Math.floor(p.phase/Math.PI))fx(120,.064,.043);
+ if(city&&!top&&!p.action&&p.floor>=summit.y-.1){top=true;$('move').textContent='Belvédère atteint';moveTime=t+2.4;fx(220,.4,.09,2)}
  waitLook=Math.max(0,waitLook-dt);
  sideMix=lerp(sideMix,profile?1:0,exp(5.3,dt));
  if(!look&&!waitLook&&auto)heading+=wrap(p.yaw-1.42*sideMix-heading)*exp(6.6,dt);
@@ -169,11 +181,12 @@ function step(dt){
 // Move the shadow map by whole texels, otherwise every shadow edge shimmers while running.
 const sunX=new T.Vector3(0,1,0).cross(sunWay).normalize(),sunY=sunWay.clone().cross(sunX).normalize(),texel=38/1024;
 let hudTurn=false;
-function aimSun(x,z){
- const at=sun.target.position.set(x,0,z);
+function aimSun(x,z,y=0){
+ const at=sun.target.position.set(x,y,z);
  for(const axis of [sunX,sunY]){const d=at.dot(axis);at.addScaledVector(axis,Math.round(d/texel)*texel-d)}
  sun.position.copy(at).add(sunWay);
 }
+let climbCam=0,near=1;
 function draw(dt){
  const y=pose(p,t);
  const portrait=clamp((1.35-camera.aspect)*1.15),speed=clamp((p.action?p.action.entry:p.v)/7.95);
@@ -183,7 +196,7 @@ function draw(dt){
   const b=p.action.b,k=clamp(p.action.t/p.action.duration);
   if(b.type==='climb')targetY=b.y+b.h*ease(k*1.25);
   else if(b.down)targetY=b.y-b.h*ease((k-.13)*1.28);
-  else targetY=b.y+Math.max(0,y-.95-b.y)*.4;
+  else targetY=b.y+Math.max(0,y-.95-b.y)*.4+(p.action.type==='leap'?p.action.fall*ease(k)*.8:0);
  }
  camY=lerp(camY,targetY,exp(10,dt));camS=lerp(camS,speed,exp(4,dt));
  camera.fov=53+portrait*11+camS*5+arc-sideMix*3;camera.updateProjectionMatrix();
@@ -192,11 +205,20 @@ function draw(dt){
  const shoulder=(1-portrait*.72)*(1.07+camS*.13+arc*.29)*(1-sideMix);
  const dx=Math.sin(heading),ds=Math.cos(heading);
  const cx=p.x-dx*distance+ds*shoulder,cs=p.s-ds*distance-dx*shoulder;
- camera.position.set(cx,camY+height+.013*Math.cos(p.phase*2)*speed,-cs);
+ let cy=camY+height+.013*Math.cos(p.phase*2)*speed,ex=cx,es=cs;
+ if(city){
+  // Rise above roofs that hide the runner, then come closer if that is not enough.
+  const eye=camY+1.35;let best=0,most=-1;
+  for(let up=0;up<=3.2;up+=.4){const k=sight(p.x,p.s,eye,cx,cs,cy+up)-up*.09;if(k>most+.02){most=k;best=up}}
+  climbCam=lerp(climbCam,best,exp(5,dt));cy+=climbCam;
+  const k=sight(p.x,p.s,eye,cx,cs,cy);near=Math.min(k,lerp(near,k,exp(3.5,dt)));near=Math.max(near,.16);
+  ex=lerp(p.x,cx,near);es=lerp(p.s,cs,near);cy=lerp(eye,cy,near);
+ }
+ camera.position.set(ex,cy,-es);
  const ahead=1.94-sideMix*1.53,lead=sideMix*(1.08-portrait*.52);
  camera.lookAt(p.x+dx*ahead-ds*shoulder*.24+Math.sin(p.yaw)*lead,camY+1.01+portrait*.11+arc*.045,-p.s-ds*ahead-dx*shoulder*.24-Math.cos(p.yaw)*lead);
  camera.rotateZ(-.026*p.turn);
- aimSun(p.x,-p.s);
+ aimSun(p.x,-p.s,city?Math.round(camY):0);
  environment(p,t,camera);renderer.render(scene,camera);if(hudTurn=!hudTurn)updateHUD();
 }
 reset();

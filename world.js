@@ -1,6 +1,7 @@
 import * as T from './three.module.min.js';
 import {mergeGeometries} from './merge.js';
-import {objects,ray,inside} from './arena.js';
+import {objects,ray,city} from './arena.js';
+import {dressCity} from './ville.js';
 import {cel,celDepth,celSky,inkOf,slabs} from './cel.js';
 let seed=72931;
 const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296),pick=a=>a[Math.floor(rand()*a.length)];
@@ -9,10 +10,10 @@ export function makeWorld(scene,gpu=true,sunWay){
  const cube=new T.BoxGeometry(),cyl=new T.CylinderGeometry(.5,.5,1,10),ball=new T.DodecahedronGeometry(.5,0);
  const colors=new Map(),normal=gpu?cel({vertexColors:true},{ground:true}):new T.MeshLambertMaterial({vertexColors:true}),chalk=0xfff3d9,navy=0x283757,orange=0xff5425;
  // Smallest shape worth an ink line: [thinnest, middle, longest side].
- const line=[.05,.08,.5];let drawn=line;
+ const line=[.05,.08,.5];let drawn=line,lift=0;
  let parts=[],group,hide=[],trees=[],birds=[];
  function add(shape,x,y,s,w,h,d,c,rz=0,rx=0,ry=0){
-  q.setFromEuler(e.set(rx,ry,rz));m.compose(v.set(x,y,-s),q,scale.set(w,h,d));
+  q.setFromEuler(e.set(rx,ry,rz));m.compose(v.set(x,y+lift,-s),q,scale.set(w,h,d));
   const g=shape.clone().applyMatrix4(m);const n=g.attributes.position.count,cs=new Float32Array(n*3);
   if(!colors.has(c))colors.set(c,new T.Color(c));const col=colors.get(c);
   for(let i=0;i<n;i++)col.toArray(cs,3*i);
@@ -91,12 +92,14 @@ export function makeWorld(scene,gpu=true,sunWay){
   box(x,.009,s,.127,.005,.127,0xae8779);
   box(x,.012,s,.065,.004,.065,0xecc5a5);
  }
- for(let i=0;i<64;i++){
+ for(let i=0;i<(city?0:64);i++){
   const a=i/64*Math.PI*2;
   box(4.75*Math.cos(a),.018,4.75*Math.sin(a),.14,.014,.39,i%8<2?orange:chalk,0,0,a);
  }
  flush();
  for(const b of objects){
+  if(b.look&&['tower','stairs','post'].includes(b.kind))continue;
+  lift=b.y||0;
   const {x,s,w,d,h,kind}=b,rot=w<d,L=Math.max(w,d),D=Math.min(w,d);
   function rect(i,y,j,a,H,c,color,ang=0){
    if(rot)box(x+j,y,s+i,c,H,a,color,0,ang);else box(x+i,y,s+j,a,H,c,color,ang);
@@ -168,6 +171,9 @@ export function makeWorld(scene,gpu=true,sunWay){
   if(kind==='pool')for(let j=0;j<32;j++)rect((rand()-.5)*(L-.89),.097,(rand()-.5)*(D-.5),.05+rand()*.64,.003,.021,0xffe6a3);
   const obj=flush();obj.userData.project=true;hide.push({b,obj});
  }
+ lift=0;
+ if(city)drawn=[.05,.3,.9];
+ if(city)dressCity({box,pole,orb,tree,palm,flush,rand,pick,trees});
  // Waterfront buildings, shutters, wrought iron balconies and rooftop furniture.
  const roofs=[0xce6741,0xc05131,0xb74b32,0xda7550],walls=[0xffbd88,0xffe6c6,0xeb9c7e,0xffcf98,0xf08f79,0xffeace,0xffbf84];
  function tree(x,y,s,size=1){
@@ -342,7 +348,7 @@ export function makeWorld(scene,gpu=true,sunWay){
  }
  for(const {obj,b} of hide){
   const hit=ray(cx,cs,p.x-cx,p.s-cs,b,.05);
-  const blocking=hit&&hit.a<.975&&hit.end<1.005&&cam.position.y+(p.floor+.78-cam.position.y)*Math.min(1,hit.end)<b.h+.09;
+  const blocking=hit&&hit.a<.975&&hit.end<1.005&&cam.position.y+(p.floor+.78-cam.position.y)*Math.min(1,hit.end)<(b.y||0)+b.h+.09&&cam.position.y>(b.y||0);
   obj.visible=!(blocking&&p.top!==b&&p.action?.target!==b);
   if(p.action?.target===b&&b.kind==='gate'&&p.action.t/p.action.duration>.47)obj.visible=false;
  }

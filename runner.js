@@ -1,5 +1,6 @@
 import {groundSolver,motion,flightLimb,spring,rise as leap} from './motion.js';
-import {inside} from './arena.js';
+import {inside,city} from './arena.js';
+import {surface as floorAt} from './city.js';
 import * as T from './three.module.min.js';
 import {cel} from './cel.js';
 import {makeBody} from './body.js';
@@ -151,6 +152,8 @@ export function athlete(scene,gpu){
  }
  const sample=new T.Vector3(),low=new T.Quaternion(),shift=new T.Vector3();
  // Tip of the shoe, with the toes bent up by l.flex.
+ // On stairs, each foot is measured against its own step.
+ const over=(y,base)=>city?y+base-floorAt(sample.x,-sample.z,base,.6):y;
  const tip=l=>support(l.foot,0,-.116+.072*Math.sin(l.flex),-.12-.072*Math.cos(l.flex));
  function support(object,x,y,z){return sample.set(x,y,z).applyMatrix4(object.matrixWorld).y}
  const bump=(u,a,b,c,d)=>ease((u-a)/(b-a))*ease((d-u)/(d-c));
@@ -183,7 +186,7 @@ export function athlete(scene,gpu){
   const compression=anticipate*(modern?.106:.089)+load*(p.fall?p.fall/34.14:modern?(.085+.08*sprint)*(p.impact??1):.049+.062*sprint);
   const breath=Math.sin(t*2.7+.35),settle=Math.sin(t*.89);
   const runningHeight=mix(.979-.011*Math.cos(2*phase),modern?.96-.049*Math.cos(2*phase-.08):.949-.036*Math.cos(2*phase-.23),gait);
-  let y=base+mix(.983+.003*breath,runningHeight,run)-compression-(p.crouch||0);
+  let y=base+mix(.983+.003*breath,runningHeight,run)-compression-(p.crouch||0)-(p.sink||0);
   const lean0=-.096-.057*run-.157*sprint-compression*1.94-.068*(p.push||0);
   let lean=lean0,spin=0,tilt=0,twist=0,gaze=-lean*.70+.036,w=0,grip=0,handY=0,handS=0;
   let tuck=0,roll=0,pull=0,arc=0;
@@ -203,7 +206,7 @@ export function athlete(scene,gpu){
      if(rev)twist=dir*PI*2*ease((u-.05)/.88);
      else twist=(step?-.56:dash?.11:.18)*tuck*dir;
      tilt=step?.38*dir*tuck:0;
-     handY=A.target.h;handS=b.s;grip=dash?bump(u,.32,.49,.59,.78):rev?0:bump(u,.17,.35,.47,.68);
+     handY=b.y+A.target.h;handS=b.s;grip=dash?bump(u,.32,.49,.59,.78):rev?0:bump(u,.17,.35,.47,.68);
      break;
     }
     case 'kong':
@@ -216,7 +219,7 @@ export function athlete(scene,gpu){
      y=mix(y,rise,w)+.921*arc;tilt=dir*(type==='speed'?.78:type==='lazy'?.45:1.04)*tuck;twist=-dir*(type==='lazy'?1.1:.34)*w;
      lean=mix(lean,-.65,w);grip=bump(u,.20,.35,.47,.6);handY=b.y+1.14;handS=b.s;
      break;
-    case 'precision':case 'jump':
+    case 'precision':case 'jump':case 'leap':
      y=mix(y,rise,w)+leap(A)*arc;
      lean=mix(lean,-.13-.27*ease((u-.56)/.38),w);twist=.26*dir*w;break;
     case 'twist':case 'sideflip':case 'flip':
@@ -362,7 +365,7 @@ export function athlete(scene,gpu){
     for(const z of [-.192,.065]){
      const low=z<0?tip(l):support(l.foot,0,-.116,z);
      // A foot still over the platform rests on it, wherever the hips are.
-     const ground=ledge?inside(sample.x,-sample.z,A.target,A.down?.12:0)?type==='climb'?b.y+b.h:b.y:0:base;
+     const ground=city?floorAt(sample.x,-sample.z,ledge?b.y+(type==='climb'?b.h:0):base,A?.1:.6):ledge?inside(sample.x,-sample.z,A.target,A.down?.12:0)?type==='climb'?b.y+b.h:b.y:0:base;
      depth=Math.max(depth,ground+.003-low);
     }
     if(depth>0)clearFoot(l,depth);
@@ -374,7 +377,7 @@ export function athlete(scene,gpu){
    root.updateMatrixWorld(true);
    let minimum=y;
    for(const l of limbs){
-    minimum=Math.min(minimum,tip(l),support(l.foot,0,-.116,.065),support(l.hand,0,-.104,0)-.022,support(l.elbow,0,0,0)-(modern?.043:.065));
+    minimum=Math.min(minimum,over(tip(l),base),over(support(l.foot,0,-.116,.065),base),support(l.hand,0,-.104,0)-.022,support(l.elbow,0,0,0)-(modern?.043:.065));
    }
    if(modern&&type==='drop'&&u>.44){
     // Roll the support point over the far shoulder, torso, then hips.
@@ -387,8 +390,9 @@ export function athlete(scene,gpu){
    root.position.y+=lift;y+=lift;
   }
   if(dress)dress(t,{modern,run,tuck,air:w,type,yaw:p.yaw});
-  shadow.position.set(x,base+.029,-s);shadow.visible=true;
-  shadow.material.opacity=clamp(1.9-y+base)*.74;
+  const below=city?floorAt(x,s,y-.45,0):base;
+  shadow.position.set(x,below+.029,-s);shadow.visible=true;
+  shadow.material.opacity=clamp(1.9-y+below)*.74;
   return y;
  }
 }
