@@ -165,6 +165,14 @@ function step(dt){
  if(!look&&!waitLook&&auto)heading+=wrap(p.yaw-1.42*sideMix-heading)*exp(6.6,dt);
  if(!look&&!waitLook&&!auto&&!drive&&p.v>1.3)heading+=wrap(p.yaw-heading)*exp(3.2,dt);
 }
+// Move the shadow map by whole texels, otherwise every shadow edge shimmers while running.
+const sunWay=new T.Vector3(12,14,-23),sunX=new T.Vector3(0,1,0).cross(sunWay).normalize(),sunY=sunWay.clone().cross(sunX).normalize(),texel=38/1024;
+let hudTurn=false;
+function aimSun(x,z){
+ const at=sun.target.position.set(x,0,z);
+ for(const axis of [sunX,sunY]){const d=at.dot(axis);at.addScaledVector(axis,Math.round(d/texel)*texel-d)}
+ sun.position.copy(at).add(sunWay);
+}
 function draw(dt){
  const y=pose(p,t);
  const portrait=clamp((1.35-camera.aspect)*1.15),speed=clamp((p.action?p.action.entry:p.v)/7.95);
@@ -173,7 +181,7 @@ function draw(dt){
  if(p.action){
   const b=p.action.b,k=clamp(p.action.t/p.action.duration);
   if(b.type==='climb')targetY=b.y+b.h*ease(k*1.25);
-  else if(b.type==='drop')targetY=b.y-b.h*ease((k-.13)*1.28);
+  else if(b.down)targetY=b.y-b.h*ease((k-.13)*1.28);
   else targetY=b.y+Math.max(0,y-.95-b.y)*.4;
  }
  camY=lerp(camY,targetY,exp(10,dt));camS=lerp(camS,speed,exp(4,dt));
@@ -187,12 +195,13 @@ function draw(dt){
  const ahead=1.94-sideMix*1.53,lead=sideMix*(1.08-portrait*.52);
  camera.lookAt(p.x+dx*ahead-ds*shoulder*.24+Math.sin(p.yaw)*lead,camY+1.01+portrait*.11+arc*.045,-p.s-ds*ahead-dx*shoulder*.24-Math.cos(p.yaw)*lead);
  camera.rotateZ(-.026*p.turn);
- sun.position.set(p.x+12,14,-p.s-23);sun.target.position.set(p.x,0,-p.s);
- environment(p,t,camera);renderer.render(scene,camera);updateHUD();
+ aimSun(p.x,-p.s);
+ environment(p,t,camera);renderer.render(scene,camera);if(hudTurn=!hudTurn)updateHUD();
 }
 reset();
 if(location.hash==="#profil")replay(true);
-let last=performance.now(),frames=0,total=0;
+let last=performance.now(),frames=0,total=0,before=0,prior=0,settled=false;
+function setDensity(d){density=d;if(!gl)renderer.setQuality(.48+.32*d);size()}
 function frame(now){
  requestAnimationFrame(frame);
  if(!p.started&&!auto&&!sx&&!sy&&!Object.keys(keys).length&&now-last<42)return;
@@ -203,14 +212,13 @@ function frame(now){
  const steps=Math.max(1,Math.round(delta*120));
  for(let i=0;i<steps&&delta;i++)step(delta/steps);
  draw(delta);
- if(raw<.35&&p.started&&density>.81){
+ if(raw<.35&&p.started&&!settled){
   frames++;total+=raw;
   if(frames>=40){
-   if(total>1.35){
-    density=Math.max(.8,density*.8);
-    if(!gl)renderer.setQuality(.48+.32*density);
-    size();
-   }
+   // Below about 46 images per second, try fewer pixels; undo it if that was not the limit.
+   if(before&&total>before*.93){settled=true;setDensity(prior)}
+   else if(total>(gl?.86:1.35)&&density>.81){before=total;prior=density;setDensity(Math.max(.8,density*.8))}
+   else before=0;
    frames=total=0;
   }
  }

@@ -32,12 +32,29 @@ export function findObstacle(p,dx,ds){
   if(!hit||hit.a<-.04||hit.a>4.5||pick&&hit.a>pick.a)continue;
   const trigger=({pool:1.45,wall:1.59,bench:1.27,garden:1.48,gate:2.12,tower:1.84,rail:1.72})[b.kind];
   // Long vaults leave earlier, so that the hips are high enough over the edge.
-  const early=p.modern?{kong:.3,speed:.15,rail:.3,split:.2}[pickType(b,p.v,Math.abs(b.w>b.d?dx:ds))]??0:0;
+  const early=p.modern?{kong:.3,speed:.15,rail:.3,split:.2,wheel:.15}[pickType(b,p.v,Math.abs(b.w>b.d?dx:ds),true)]??0:0;
   pick={...hit,trigger:trigger+early};
  }
  return pick;
 }
-const pickType=(b,speed,slant)=>{
+// Moves added after V4 start from the same obstacles, with narrower conditions.
+const extra=(b,speed,slant)=>{
+ if(b.kind==='garden'&&speed>=4.2&&slant>.36&&slant<.9)return 'wheel';
+ if(b.kind==='pool'&&speed>=5.4&&slant<=.39&&b.x===-20)return 'gainer';
+};
+const leave=(b,speed)=>speed<4.2?'soft':speed>5.2&&b.id!==2?'dropflip':'drop';
+// Running along a tower: one step on its wall, unless the wall ends too soon.
+function wallRun(p,hit,dx,ds){
+ const b=hit.b;if(b.kind!=='tower'||p.v<5)return null;
+ const onX=hit.axis==='x',along=onX?ds:dx,into=onX?dx:ds;
+ if(Math.abs(along)<.8)return null;
+ const n=Math.sign(into),t=Math.sign(along),face=(onX?b.x-n*b.w/2:b.s-n*b.d/2);
+ const gap=n*(face-(onX?p.x:p.s)),start=onX?p.s:p.x,step=start+t*1.5;
+ if(Math.abs(step-(onX?b.s:b.x))>(onX?b.d:b.w)/2-.25)return null;
+ return {onX,n,t,face,gap,start,step};
+}
+const pickType=(b,speed,slant,modern)=>{
+ const more=modern&&extra(b,speed,slant);if(more)return more;
  switch(b.kind){
  case 'wall':return speed<4.2?'step':slant>.36?'reverse':'kong';
  case 'rail':return speed<4.2?'lazy':slant>.38?'rail':'speed';
@@ -51,7 +68,8 @@ const pickType=(b,speed,slant)=>{
 export function plan(p,hit){
  const b=hit.b,dx=Math.sin(p.yaw),ds=Math.cos(p.yaw),cross=b.w>b.d;
  const slant=Math.abs(cross?dx:ds);
- const type=hit.drop?'drop':pickType(b,p.v,slant);
+ const wall=p.modern&&!hit.drop?wallRun(p,hit,dx,ds):null;
+ const type=hit.drop?p.modern?leave(b,p.v):'drop':wall?'tictac':pickType(b,p.v,slant,p.modern);
  const X=p.x,S=p.s;
  let tx,ts,point=Math.max(0,hit.a),duration;
  if(type==='climb'){
@@ -59,19 +77,22 @@ export function plan(p,hit){
   tx=b.x+clamp(ix-b.x+dx*on,-b.w/2+.92,b.w/2-.92);
   ts=b.s+clamp(is-b.s+ds*on,-b.d/2+.92,b.d/2-.92);
   duration=p.modern?1:.92;
- }else if(type==='drop'){
-  let reach=p.modern?5:4.75;
+ }else if(wall){
+  const end=wall.start+wall.t*3.9,off=wall.face-wall.n*1.15;
+  tx=wall.onX?off:end;ts=wall.onX?end:off;duration=.56;
+ }else if(hit.drop){
+  let reach=type==='soft'?Math.max(1,.55*p.v-.3):p.modern?5:4.75;
   for(const other of objects){
    if(other===b)continue;
    const o=ray(X,S,dx,ds,other,.38);
    if(o&&o.a>0)reach=Math.min(reach,o.a-point-.48);
   }
   tx=clamp(X+dx*(point+reach),-limit,limit);ts=clamp(S+ds*(point+reach),-limit,limit);
-  duration=.93;
+  duration={soft:.72,dropflip:.92}[type]??(p.modern?1.04:.93);
  }else{
   const side=cross?Math.sign(ds||1):Math.sign(dx||1);
   const width=cross?b.d:b.w;
-  const tail=({pool:1.45,gate:2.06,bench:1.38,garden:1.52,wall:1.72,rail:1.73})[b.kind]+(p.modern?{kong:.5,speed:.4,reverse:.35,rail:.35}[type]??0:0);
+  const tail=({pool:1.45,gate:2.06,bench:1.38,garden:1.52,wall:1.72,rail:1.73})[b.kind]+(p.modern?{kong:.5,speed:.4,reverse:.5,rail:.5,jump:.45,lazy:.2,wheel:.4}[type]??0:0);
   // For a grazing approach, carry the runner over the narrow side instead of along a rail.
   const target=(cross?b.s:b.x)+side*(width/2+tail);
   const delta=Math.abs(target-(cross?S:X));
@@ -86,19 +107,24 @@ export function plan(p,hit){
    }
   }
   duration=({pool:.8,gate:.70,bench:.46,garden:.57,wall:.55,rail:.5})[b.kind];
-  if(p.modern)duration={kong:.64,speed:.58,reverse:.62,rail:.57,split:.5}[type]??duration;
+  if(p.modern)duration={kong:.64,speed:.58,reverse:.66,rail:.64,split:.5,jump:.54,lazy:.6,wheel:.72}[type]??duration;
+ }
+ // Never land inside a neighbour: bring the landing back toward the straight line.
+ if(!hit.drop&&type!=='climb'&&p.modern)for(let i=0;i<24&&objects.some(o=>o!==b&&inside(tx,ts,o,.3));i++){
+  if(cross)tx-=Math.sign(tx-X)*Math.min(.15,Math.abs(tx-X));else ts-=Math.sign(ts-S)*Math.min(.15,Math.abs(ts-S));
  }
  tx=clamp(tx,-limit,limit);ts=clamp(ts,-limit,limit);
  const length=Math.hypot(tx-X,ts-S),ax=(tx-X)/length,az=(ts-S)/length;
  const exact=ray(X,S,ax,az,b);
  if(type==='climb')point=exact?.a??point;
- else if(type!=='drop')point=exact?(exact.a+exact.end)*.5:length/2;
+ else if(wall)point=length*.385;
+ else if(!hit.drop)point=exact?(exact.a+exact.end)*.5:length/2;
  const entry=p.v,pace=clamp(entry/7.95,0,1);
- duration*=1+.34*(1-pace);
+ if(type!=='soft')duration*=1+.34*(1-pace);
  duration=Math.max(duration,length/9.3);
- return {type,target:b,entry,exit:Math.max(1.7,entry*(type==='climb'?p.modern?.58:.76:type==='drop'?p.modern?.8:.88:.985)),pace,
-  b:{y:p.floor,h:b.h,s:point,type},x:X,s:S,dx:ax,ds:az,yaw:Math.atan2(ax,az),from:p.yaw,
-  side:(cross?dx:-ds)>.01?-1:1,tx,ts,length,duration,t:0,modern:p.modern};
+ return {type,target:b,entry,exit:Math.max(1.7,entry*(type==='climb'?p.modern?.58:.76:type==='drop'?p.modern?.8:.88:type==='soft'?.55:type==='dropflip'?.82:.985)),pace,
+  b:{y:p.floor,h:b.h,s:point,type,down:!!hit.drop},x:X,s:S,dx:ax,ds:az,yaw:Math.atan2(ax,az),from:p.yaw,
+  side:wall?wall.onX?Math.sign(wall.n*wall.t):-Math.sign(wall.n*wall.t):(cross?dx:-ds)>.01?-1:1,wall,down:!!hit.drop,tx,ts,length,duration,t:0,modern:p.modern};
 }
 // Cubic from a to b over a span h, with imposed end speeds.
 const glide=(a,b,v,w,h,x)=>a+(b-a)*x*x*(3-2*x)+h*x*(1-x)*((1-x)*v-x*w);
@@ -121,8 +147,14 @@ export function advance(p,dt){
  }
  p.yaw=a.from+wrap(a.yaw-a.from)*Math.min(1,u*4);
  p.x=a.x+dist*a.dx;p.s=a.s+dist*a.ds;
+ if(a.wall){
+  // Lean the path toward the wall until the hips are one leg away from it.
+  const w=a.wall,here=w.onX?p.x:p.s,near=u<.4?u/.4:(1-u)/.6,k=near*near*(3-2*near);
+  const pull=k*(w.face-w.n*.6-(w.onX?a.x+(a.tx-a.x)*.385:a.s+(a.ts-a.s)*.385));
+  if(w.onX)p.x=here+pull;else p.s=here+pull;
+ }
  if(a.type==='climb'&&dist>b.s)p.floor=b.h;
- if(a.type==='drop'&&dist>b.s)p.floor=0;
+ if(a.down&&dist>b.s)p.floor=0;
  if(u>=1){
   // Spend the time left in this tick on the ground instead of dropping it.
   const rest=a.exit*(a.t-a.duration);

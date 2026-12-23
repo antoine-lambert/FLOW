@@ -88,16 +88,24 @@ export function rise(a){
  switch(a.type){
  case 'kong':return .65;
  case 'speed':return .74;
- case 'lazy':case 'rail':return .921;
+ case 'lazy':return a.modern?.935:.921;
+ case 'rail':return a.modern?.85:.921;
+ case 'tictac':return .6;
+ case 'wheel':return .98;
  case 'step':return a.target.h-.16;
  case 'dash':return a.target.h-.12;
- case 'split':case 'reverse':return a.target.h-.055;
- case 'jump':case 'precision':return .57+.17*a.pace;
- case 'flip':case 'sideflip':case 'twist':return 1.04;
+ case 'reverse':return a.target.h-(a.modern?.09:.055);
+ case 'split':return a.target.h-.055;
+ case 'jump':case 'precision':return a.modern&&a.type==='jump'?.67: .57+.17*a.pace;
+ case 'flip':case 'sideflip':case 'twist':case 'gainer':return 1.04;
  }
  return 0;
 }
-export const fallSpeed=a=>rise(a)*(['kong','speed'].includes(a.type)?fallG*(1-thrust)-launchV:4)/a.duration;
+// Leaving a platform on the feet: hop up, then one fall down to the lower ground.
+const hopOf=a=>a.type==='dropflip'?.5*a.duration*4.4:.16;
+const sail=(a,u)=>.87+hopOf(a)*u-(a.b.h-.06+hopOf(a))*u*u;
+export const fallSpeed=a=>['soft','dropflip'].includes(a.type)?(2*(a.b.h-.06)+hopOf(a))/a.duration:
+ rise(a)*(fallG*(1-thrust)-launchV)/a.duration;
 // Hip height above the ground through the roll, and its even rotation.
 const rollPath=[[-.1,1.45],[0,.93],[.05,.75],[.11,.635],[.18,.585],[.26,.597],[.36,.575],[.46,.543],[.54,.4],[.6,.27],[.66,.185],[.71,.185],[.77,.25],[.87,.41],[1,.58]];
 // The runner leaves the roll still crouched and finishes rising in stride.
@@ -115,10 +123,10 @@ export function motion(a,u,neutral,pose){
  const bob=ph=>.049*Math.cos(2*ph-.08);
  const ballistic=()=>mix(neutral+bob(airborne(a,u))-bob(u<.5?a.phase0:a.phase1),at,air)+rise(a)*vaultArc(u);
 
+ if(rise(a))y=ballistic();
  if(type==='kong'){
   // Dive, load both palms, then extend the arms and send the feet through.
   const diveIn=pulse(u,0,.34,.411,.64);
-  y=ballistic();
   // Pitch the hips with the trunk: one stretched line, legs trailing.
   spin=-.38*pulse(u,.02,.27,.33,.51);
   lean=mix(lean,-1.47,diveIn)-spin+.34*pulse(u,.416,.526,.685,.9);
@@ -126,7 +134,6 @@ export function motion(a,u,neutral,pose){
   handS=b.s-.055;grip=pulse(u,.185,.347,.436,.581);
   tuck=pulse(u,.26,.50,.56,.873);
  }else if(type==='speed'){
-  y=ballistic();
   tilt=k*1.16*pulse(u,.06,.37,.45,.832);
   lean=mix(lean,-.84,air);
   twist=-k*.24*air;
@@ -134,6 +141,29 @@ export function motion(a,u,neutral,pose){
  }else if(type==='jump'||type==='precision'){
   lean+=air*(-.126+.21*Math.sin(u*pi));
   twist=(type==='jump'?-.35*k*Math.cos(pi*u):.07*k)*air;
+ }else if(type==='dash'){
+  y+=.18*pulse(u,.05,.24,.28,.5);
+ }else if(type==='split'){
+  y+=.24*pulse(u,0,.25,.28,.52);
+ }else if(type==='gainer'){
+  // Backward rotation while still travelling forward: one leg kicks it off.
+  spin=turn*track(open,u);tuck=pulse(u,.16,.38,.56,.84);
+  lean+=.3*pulse(u,.02,.16,.3,.5)-.2*tuck;gaze+=.35*pulse(u,.3,.6,.75,.95);
+ }else if(type==='wheel'){
+  // Turn side-on, plant the hands in line and bring the legs over the top.
+  twist=k*pi/2*pulse(u,.02,.24,.66,.95);tilt=-k*turn*track(open,u);
+  lean=mix(lean,-.04,air);gaze=mix(gaze,.1,air);
+  grip=pulse(u,.2,.35,.47,.6);w=pulse(u,0,.2,.74,1);
+ }else if(type==='tictac'){
+  // Feet to the wall, head away from it, then open toward the way out.
+  const push=pulse(u,.05,.32,.42,.72);
+  tilt=k*.36*push;twist=-k*.22*pulse(u,.38,.56,.66,.95);lean=mix(lean,-.12,air);w=pulse(u,0,.22,.74,1);
+ }else if(type==='soft'||type==='dropflip'){
+  const still=neutral+bob(airborne(a,u))-bob(u<.5?a.phase0:a.phase1);
+  y=b.y+sail(a,u)+mix(still-b.y-.87,still-b.y-.93,smooth((u-.4)/.2))*(1-pulse(u,0,.3,.6,1));
+  w=pulse(u,0,.2,.8,1);
+  if(type==='soft'){tuck=pulse(u,.08,.34,.5,.8);lean=mix(lean,-.3,w)}
+  else {spin=-turn*track(open,u);tuck=pulse(u,.12,.36,.58,.84);lean-=.3*tuck}
  }else if(['flip','sideflip','twist'].includes(type)){
   const angle=-turn*track(open,u);
   if(type==='sideflip')tilt=angle*k;
@@ -188,6 +218,26 @@ export function flightLimb(a,u,lead,tuck,values){
   n=lead?-1.72+1.18*release:-.52-.92*release;
   b0=lead?-1.35+.91*out:1.59-1.42*out;d=lead?.77:.52+.38*out;
   f=.21+.71*pulse(u,.36,.63,.74,1);shoe=lead?-.67+.78*release:-1.12;break;
+ case 'gainer':
+  h=lead?mix(1.75,1.95,tuck):mix(-.3,1.8,tuck);n=mix(lead?-.5:-.6,-2.4,tuck);
+  h=mix(h,lead?1.05:-.3,out);n=mix(n,lead?-.8:-1.1,out);
+  b0=2.5*pulse(u,-.1,.12,.3,.55)-.35*out;d=.3+.9*tuck;f=.28+.5*out;o=.12;shoe=-.7+.5*out;break;
+ case 'wheel':
+  h=lead?.42:-.3;n=-.22;b0=2.75-3*out;d=.12+.4*out;f=.24+.5*out;o=.72*pulse(u,.12,.36,.56,.84)+.1;shoe=-.95;
+  h=mix(h,lead?1.05:-.42,out);n=mix(n,lead?-.8:-1.1,out);break;
+ case 'tictac':{
+  // "lead" is the leg on the wall side: it steps, the other knee drives up.
+  const step=pulse(u,.04,.26,.4,.56);
+  h=lead?mix(1.25,-.3,smooth((u-.36)/.26)):mix(-.2,1.45,pulse(u,.24,.46,.62,.9));
+  n=lead?mix(-1.3,-.9,step):mix(-1.2,-1.75,pulse(u,.24,.46,.62,.9));
+  b0=lead?-.7+1.6*release:1.1-1.7*release;d=.75;f=lead?.35:.6+.5*step;o=.1;shoe=lead?-.1:-.6;break;
+ }
+ case 'soft':
+  h=mix(lead?.95:.75,1.75,tuck);n=mix(-.85,-2,tuck);h=mix(h,.62,out);n=mix(n,-.62,out);
+  b0=1.35*pulse(u,-.1,.2,.55,.95)+.2;d=.35;f=.42+.4*out;o=.13;shoe=-.6+.5*out;break;
+ case 'dropflip':
+  h=mix(.25,1.95,tuck);n=mix(-.7,-2.45,tuck);h=mix(h,lead?.85:-.1,out);n=mix(n,lead?-.7:-.95,out);
+  b0=2.5-1.5*tuck-1.6*out;d=.4+.7*tuck;f=.3+.6*out;o=.12;shoe=-.6+.4*out;break;
  case 'climb':
   h+=lead?.58*pulse(u,.05,.22,.33,.49):.22*pulse(u,.16,.33,.48,.54);
   n+=lead?.48*pulse(u,.05,.22,.33,.49):0;
@@ -249,5 +299,13 @@ export function groundSolver(pelvis){
   pole.copy(l.shin.position).applyQuaternion(l.thigh.quaternion);
   reach(l,1);
  }
- return {plantFoot,clearFoot};
+ // Press the sole flat against a wall. "n" points from the wall to the runner.
+ const X=new T.Vector3(),Y=new T.Vector3(),Z=new T.Vector3(),basis=new T.Matrix4();
+ function wallFoot(l,x,y,s,nx,ns,way,weight){
+  if(weight<.001)return;
+  Y.set(nx,0,-ns);Z.set(-way.dx*.55,-.83,way.ds*.55);Z.addScaledVector(Y,-Z.dot(Y)).normalize();
+  sole.setFromRotationMatrix(basis.makeBasis(X.crossVectors(Y,Z),Y,Z));
+  to.set(x+nx*.123,y,-(s+ns*.123));pole.set(0,.35,-1);reach(l,weight);
+ }
+ return {plantFoot,clearFoot,wallFoot};
 }

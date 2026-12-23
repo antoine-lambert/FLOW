@@ -14,7 +14,7 @@ export function travel(p,dt,drive,angle,auto){
   if(advance(p,dt)>=1){
    over=a.exit*(a.t-a.duration);p.fall=p.modern?fallSpeed(a):0;p.since=a.t-a.duration;
    p.crouch=p.modern&&a.type==='drop'?rollExit:0;
-   if(p.modern){p.phase=a.phase1;p.pins=a.arrival;p.impact=Math.min(1,.38+a.pace*.4+(['flip','sideflip','twist'].includes(a.type)?.22:a.type==='climb'?-.45:0))}
+   if(p.modern){p.phase=a.phase1;p.pins=a.arrival;p.impact=Math.min(1,.38+a.pace*.4+(['flip','sideflip','twist','gainer','dropflip'].includes(a.type)?.22:a.type==='climb'?-.45:0))}
    p.land=['drop','slide'].includes(a.type)?0:1;end=a.type;
   }
  }else{

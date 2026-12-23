@@ -14,7 +14,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:3px}
 #brand svg{display:block;width:100%;filter:drop-shadow(0 2px 4px #26466833)}
 #place{margin-top:5px;font-weight:800;font-size:clamp(10px,1vw,12px);letter-spacing:.23em;text-align:center}
 #tools{display:flex;gap:10px;position:absolute;right:max(var(--edge),env(safe-area-inset-right));top:var(--safeT)}
-.round{border-radius:50%;width:44px;height:44px;background:#231c3679;border:1px solid #ffffff80;backdrop-filter:blur(8px)}
+.round{border-radius:50%;width:44px;height:44px;background:#231c36a6;border:1px solid #ffffff80}
 .round svg{width:21px;height:21px}
 #clock{position:absolute;top:var(--safeT);left:50%;transform:translateX(-50%);text-align:center;min-width:110px}
 #time{font-size:clamp(22px,2.4vw,32px);font-weight:800;letter-spacing:-.03em;font-variant-numeric:tabular-nums;font-style:italic}
@@ -31,7 +31,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:3px}
 #auto svg{width:43%;height:auto}
 #auto span{font-size:11px;letter-spacing:.12em;font-weight:900}
 #tip,#move{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(var(--safeB) + 60px);text-align:center;font-weight:700;white-space:nowrap;transition:opacity .3s}
-#tip{background:#19142bb5;border-radius:22px;padding:10px 17px;font-size:14px;backdrop-filter:blur(7px)}
+#tip{background:#19142bd0;border-radius:22px;padding:10px 17px;font-size:14px}
 #move{font-weight:1000;font-style:italic;text-transform:uppercase;font-size:clamp(18px,2.1vw,30px);letter-spacing:-.04em;text-shadow:0 1px 5px #1424348c;opacity:0}
 #move:before{content:'';display:inline-block;width:5px;height:.8em;transform:skew(-16deg);background:#ff5724;margin-right:8px}
 #veil{background:#0e213458;backdrop-filter:blur(7px);display:grid;place-items:center;text-align:center;overflow:auto;touch-action:pan-y}
@@ -89,7 +89,7 @@ nav button{font-weight:700;background:#162535ba;border-radius:30px;padding:14px 
 <main id="hud">
 <div id="brand"><svg viewBox="0 0 170 43" aria-label="Flow" role="img"><g transform="translate(11 2) skewX(-15)" fill="white" fill-rule="evenodd">
 <path d="M0 0H35V9H12V16H31V25H12V39H0Z M38 0H50V29H69V39H38Z M83 0H101Q111 0 111 10V29Q111 39 101 39H83Q73 39 73 29V10Q73 0 83 0 M87 9Q85 9 85 12V27Q85 30 88 30H96Q99 30 99 27V12Q99 9 96 9Z M114 0H126L128 23L135 5H144L148 23L153 0H165L154 39H142L138 22L131 39H118Z"/></g></svg><div id="place">RIVIERA</div></div>
-<button id="clock" aria-label="Carnet de figures"><b>FIGURES</b><span id="meters">0 / 16</span></button>
+<button id="clock" aria-label="Carnet de figures"><b>FIGURES</b><span id="meters">0 / 21</span></button>
 <svg id="map" viewBox="-32 -32 64 64" aria-label="Plan de la place"></svg>
 <div id="tools">
 <button id="restart" class="round" aria-label="Recommencer" title="Recommencer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10a8.3 8.3 0 1 1 1.4 7M4 4v6h6"/></svg></button>
