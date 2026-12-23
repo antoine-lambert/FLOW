@@ -1,6 +1,7 @@
 import * as T from './three.module.min.js';
 import {mergeGeometries} from './merge.js';
-import {objects,ray,city} from './arena.js';
+import {objects,ray,city,line as inLine} from './arena.js';
+import {horizon} from './horizon.js';
 import {dressCity} from './ville.js';
 import {pictures,cobbles,groundPlan} from './motifs.js';
 import {cel,celDepth,celSky,inkOf,slabs} from './cel.js';
@@ -92,6 +93,7 @@ export function makeWorld(scene,gpu=true,sunWay){
  // Puddles: [x, s, radius, stretch]. Cobbles lie where the zone is positive, in metres from its edge.
  const puddles=city?[[9.1,2.6,.95,1.7],[8,16.6,.8,1.6],[-7.3,13.2,.6,2],[-6.2,2,.8,1.8],[1.5,19.4,.75],[-12.4,20.4,1.2],[24.4,-7,1,1.5],[7.9,9.2,.7,1.8],[-19.6,-12.9,.9]]:[[12,-6,.9],[-15,8,.9]];
  const zone=city?(x,s)=>Math.max(s+13.4,Math.min(1.1-Math.abs(s+22),24-Math.abs(x))):(x,s)=>1.6-Math.abs(Math.hypot(x,s)-6.9);
+ if(!inLine){
  const floor=new T.Mesh(new T.PlaneGeometry(60,60),gpu?cel({map:surface},{ground:true,street:{plan:groundPlan(objects,puddles,zone),stones:texture((ctx,w)=>cobbles(ctx,w,rand),1024,1024)}}):new T.MeshLambertMaterial({map:surface}));
  floor.rotation.x=-Math.PI/2;floor.receiveShadow=true;scene.add(floor);
  box(0,-7.11,0,60,14.2,60,terra);
@@ -125,12 +127,13 @@ export function makeWorld(scene,gpu=true,sunWay){
   }
   for(let i=0;i<4;i++)box(k*(2.45+i*.21),.014,-21.42,.09,.015,1.15-i*.18,chalk,0,0,k*.46);
  }
+ }
  // Contact shading and little insets around the modular paving.
  for(let i=0;i<(gpu?0:420);i++){
   const x=rand()*58-29,s=rand()*58-29;
   box(x,.004,s,.02+rand()*.16,.004,.014+rand()*.025,i%2?0xd4a991:0xffe6c6,0,0,rand()*3);
  }
- for(let x=-28;x<=28;x+=8)for(let s=-28;s<=28;s+=8){
+ if(!inLine)for(let x=-28;x<=28;x+=8)for(let s=-28;s<=28;s+=8){
   box(x,.009,s,.127,.005,.127,0xae8779);
   box(x,.012,s,.065,.004,.065,0xecc5a5);
  }
@@ -321,6 +324,8 @@ export function makeWorld(scene,gpu=true,sunWay){
    }
   }
  }
+ if(inLine)horizon({box,pole,orb,tree,palm,building,flush,rand,pick,water,ink:v=>drawn=v,cone:(x,y,s,r,h,c,tilt=0)=>add(new T.ConeGeometry(r,h,tilt?3:4),x,y,s,1,1,tilt||1,c,0,0,.785)});
+ else{
  drawn=[.1,.9,1.6];
  for(let side of [-1,1]){
   for(let s=-48;s<58;s+=12){
@@ -366,6 +371,7 @@ export function makeWorld(scene,gpu=true,sunWay){
   orb(x,-24,s,100,61+30*rand(),92,pick([0x648ea1,0x679398,0x839fa1]));
  }
  flush(false,false);
+ }
  for(let i=0;i<28;i++){
   const x=rand()*340-170,y=13+rand()*35,s=rand()*380-155;
   for(let k=0;k<5;k++)orb(x+k*5,y+rand()*3,s,16+rand()*20,.82+rand()*2.75,9,0xffc7a1);
@@ -395,12 +401,12 @@ export function makeWorld(scene,gpu=true,sunWay){
   const u=Math.min(1,Math.max(0,((tree.x-cx)*(p.x-cx)+(tree.s-cs)*(p.s-cs))/((p.x-cx)**2+(p.s-cs)**2)));
   tree.obj.visible=Math.hypot(tree.x-cx-u*(p.x-cx),tree.s-cs-u*(p.s-cs))>1.92;
  }
- for(const {obj,b} of hide){
+ if(!inLine)for(const {obj,b} of hide){
   const hit=ray(cx,cs,p.x-cx,p.s-cs,b,.05);
   const blocking=hit&&hit.a<.975&&hit.end<1.005&&cam.position.y+(p.floor+.78-cam.position.y)*Math.min(1,hit.end)<(b.y||0)+b.h+.09&&cam.position.y>(b.y||0);
   obj.visible=!(blocking&&p.top!==b&&p.action?.target!==b);
   if(p.action?.target===b&&b.kind==='gate'&&p.action.t/p.action.duration>.47)obj.visible=false;
  }
- birds.forEach((b,i)=>{b.position.x=Math.sin(t*.14+i*10)*26;b.rotation.z=.19*Math.sin(i+t*2);b.position.y=5+i*.63+Math.sin(t*1.3+i)});
+ birds.forEach((b,i)=>{b.position.x=Math.sin(t*.14+i*10)*26+(inLine?p.x:0);b.rotation.z=.19*Math.sin(i+t*2);b.position.y=5+i*.63+Math.sin(t*1.3+i)});
  };
 }

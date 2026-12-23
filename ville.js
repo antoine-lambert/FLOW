@@ -1,5 +1,6 @@
 // Scenery of the old town: façades, roofs, containers, scaffolding and the staircase.
-import {cityObjects,summit} from './quartier.js';
+import {summit} from './quartier.js';
+import {objects as cityObjects,line} from './arena.js';
 import {surface} from './city.js';
 import {facades} from './facade.js';
 import {dressTerraces,cart,food} from './terrasse.js';
@@ -12,6 +13,8 @@ export function dressCity({shape,serve,fine,nearby,box,pole,tile,orb,tree,palm,f
  // The four sides of a block; "put" draws on one of them, i running along it.
  function sides(b,draw){
   for(const onX of [true,false])for(const n of [-1,1]){
+   // In the line, nobody ever sees the backs.
+   if(line&&!onX&&n>0)continue;
    const L=onX?b.d:b.w;
    const at=(i,out)=>onX?[b.x+n*(b.w/2+out),b.s+i]:[b.x+i,b.s+n*(b.d/2+out)];
    const put=(i,y,out,len,H,thick,c,tilt=0)=>{const [x,s]=at(i,out);onX?box(x,y,s,thick,H,len,c,0,tilt):box(x,y,s,len,H,thick,c,tilt)};
@@ -151,6 +154,13 @@ export function dressCity({shape,serve,fine,nearby,box,pole,tile,orb,tree,palm,f
  }
  function bridge(b){
   const top=b.y+b.h;
+  if(b.w>b.d){
+   // Raised deck of the line: planks, an orange edge, slim posts behind the runner.
+   for(let i=-b.w/2+.2;i<b.w/2;i+=.4)box(b.x+i,top-.04,b.s,.37,.08,b.d-.1,(Math.round(i/.4)&1)?0xc98148:0xdc9a5e);
+   for(const k of [-1,1]){box(b.x,top-.11,b.s+k*(b.d/2-.05),b.w,.2,.1,orange);box(b.x+k*(b.w/2-.05),top-.11,b.s,.1,.2,b.d,orange)}
+   for(let x=-b.w/2+.6;x<=b.w/2-.5;x+=(b.w-1.2)/2){pole(b.x+x,b.y-1.26,b.s+b.d/2-.2,.13,2.52,.13,navy);box(b.x+x,b.y-.06,b.s,.12,.12,b.d-.2,navy);box(b.x+x,b.y-.45,b.s+b.d/2-.55,.08,.08,1,navy,0,.75)}
+   return;
+  }
   for(let i=-b.d/2+.2;i<b.d/2;i+=.4)box(b.x,top-.04,b.s+i,b.w-.16,.08,.37,(Math.round(i/.4)&1)?0xc98148:0xdc9a5e);
   for(const k of [-1,1]){box(b.x+k*(b.w/2-.06),top-.14,b.s,.12,.3,b.d,orange);for(const j of [-1,1]){pole(b.x+k*.9,b.y/2,b.s+j*1.6,.16,b.y,.16,navy)}}
   for(const j of [-1,1])box(b.x,b.y-.1,b.s+j*1.6,2.1,.2,.2,navy);
@@ -191,6 +201,10 @@ export function dressCity({shape,serve,fine,nearby,box,pole,tile,orb,tree,palm,f
   }
  }
  dressTerraces({box,pole,shape,serve,rand,pick,art});
+ if(line){
+  const f=[322.4,7,.5];pole(f[0],f[1]+2.2,f[2],.1,4.4,.1,navy);orb(f[0],f[1]+4.45,f[2],.22,.22,.22,0xffce6a);
+  wave(a=>Math.max(0,a-f[0])*.09);for(let i=0;i<7;i++)box(f[0]+.2+i*.3,f[1]+3.7+Math.sin(i*1.1)*.05,f[2],.31,1.1,.04,i%2?chalk:orange);wave(null);flush();return;
+ }
  // Washing lines and bunting across the alleys, below the jumps.
  const cloth=[0xffffff,0xf66c45,0x5aa7d6,0xffce6a,0xf3b0a0];
  flush();

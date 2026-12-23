@@ -1,0 +1,38 @@
+// Behind the roofs of the line: streets, harbour and hills, seen from the south.
+const chalk=0xfff3d9,navy=0x283757,terra=0xcd6344;
+export function horizon({box,pole,orb,cone,tree,palm,building,ink,flush,rand,pick,water}){
+ // Streets of the old quarter and of the upper town; a low quay between them.
+ box(20,-1,-4,260,2,68,0xe9c3a0);box(290,-1,-4,150,2,68,0xe9c3a0);box(182,-1,-14,74,2,48,0xe3c7ad);
+ box(182,.2,9.6,74,.4,.8,chalk);for(let x=147;x<220;x+=6)pole(x,.75,9.4,.3,.7,.3,navy);
+ flush(false);
+ ink([.1,.9,1.6]);
+ for(const [from,to] of [[-40,140],[226,372]])for(let x=from;x<to;x+=11.6){building(x,17+rand()*2,10,8,4+rand()*4.5+(x>220?3:0));flush(false)}
+ ink([1,2,4]);
+ for(const [from,to] of [[-60,150],[214,400]])for(let x=from;x<to;x+=11){building(x,36+rand()*5,9.4,9,9+rand()*7+(x>220?3:0),false);if(rand()<.5)flush(false,false)}
+ flush(false,false);
+ for(const [x,s,h] of [[62,29,19],[262,31,24],[338,28,20]]){
+  box(x,h*.5,s,4.6,h,4.6,0xd58462);for(const j of [h-4,h-.35,h+.21])box(x,j,s,5,.25,5,0xffd5a5);
+  for(const n of [-1,1])box(x+n*.87,h-2,s-2.32,1.01,2.38,.17,navy);
+  cone(x,h+2.31,s,3.43,4.1,0x5b4558);pole(x,h+4.98,s,.09,1.38,.09,navy);
+ }
+ flush(false,false);
+ // Trees along the streets.
+ for(let x=-30;x<370;x+=8.7){if(x>138&&x<226){if(rand()<.55)palm(x,.1,8.2,5+rand()*1.6)}else if(rand()<.6)tree(x,0,10.8,1.5);if(rand()<.4)flush(false)}
+ flush(false);
+ ink([.3,.6,2]);
+ // Boats at their moorings.
+ for(let i=0;i<34;i++){
+  const near=i<13,x=near?146+i*5.8+rand()*2:120+rand()*130,s=near?14+rand()*3:24+rand()*70,k=near?1:1.3,c=pick([0xffffff,0x2f6f9a,0xe4573d,0xf4efe6]);
+  box(x,-.35,s,1.7*k,.9*k,5.2*k,c);box(x,-.35,s-3*k,1.1*k,.8*k,1.1*k,c);box(x,.35*k,s+.5,1.1*k,.55*k,2*k,chalk);
+  if(rand()<.75){pole(x,4.2*k,s-.4,.09,8.2*k,.09,chalk);if(rand()<.45)cone(x+.04,4.6*k,s+.9,1.1*k,6*k,pick([chalk,0xffc7a1,0xff8a5c]),.12)}
+ }
+ flush(false,false);
+ // Lighthouse at the end of the jetty, then the sea and the hills.
+ box(196,-.6,74,90,2.2,3,0xb9aea6);box(214,5,74,2.6,10,2.6,chalk);box(214,6,74,2.7,2,2.7,0xe4573d);box(214,10.6,74,1.8,1.4,1.8,0xffce6a);cone(214,12,74,1.6,1.5,0xe4573d);
+ ink(null);
+ box(170,-1.6,330,900,1,600,water(0x36b2c2));
+ for(let i=0;i<260;i++)box(130+rand()*110,-1.07,20+rand()*150,.6+rand()*3.4,.02,.18,0xaff1ef);
+ flush(false,false);
+ for(let i=0;i<17;i++)orb(-120+i*37,-9,330+rand()*90,120,52+44*rand(),70,pick([0x648ea1,0x679398,0x839fa1]));
+ flush(false,false);
+}

@@ -3,6 +3,7 @@ import {mergeGeometries} from './merge.js';
 import {cel} from './cel.js';
 // Small life around the runner: dust under the feet, pigeons that take off, petals in the wind.
 const flocks={
+ toits:[[9,1.8,4.2],[47.5,2.4,3.9],[90,3,4.4],[127,2,4.4],[153,.3,2.4],[231,2.6,4.5],[255,2.4,7.2],[299,2,10.2]],
  ville:[[2.6,-6.4,2.4],[-3.4,12.8,4.2],[-14.6,-7.4,6.6],[-21.2,-1.6,9],[17.4,11.8,4.8],[3.4,-23.6,0],[-20.4,3,6.6],[13,19,7]],
  place:[[3.4,-17.4,0],[-5.4,-13.4,0],[5.4,6.2,0],[-15,2.4,0],[15,14.6,0],[-6,24,0]]
 };

@@ -1,10 +1,10 @@
 import {footfall,takeOff,airborne,fallSpeed,rollExit} from './motion.js';
 import {tour} from './quartier.js';
-import {scan,choose,walk} from './city.js';
-import {city,wrap,clamp,findObstacle,advance,plan,limit,objects,inside} from './arena.js';
+import {scan,choose,walk,above} from './city.js';
+import {city,line,wrap,clamp,findObstacle,advance,plan,limit,objects,inside} from './arena.js';
 const stops=[[0,25],[20,25],[20,-25],[-20,-25],[-20,25],[0,25],[0,-25],[10,-25],[10,25],[-10,25],[-10,-25],[0,-25]];
 const ease=x=>1-Math.exp(-x);
-export const spawn=(modern=true)=>({modern,x:0,s:-26.7,v:0,vx:0,stride:1.55,push:0,yaw:0,turn:0,phase:0,prepare:0,land:0,action:null,floor:0,top:null,started:false,way:0,dist:0,stall:0});
+export const spawn=(modern=true)=>({modern,x:0,s:line?0:-26.7,v:0,vx:0,stride:1.55,push:0,yaw:line?Math.PI/2:0,turn:0,phase:0,prepare:0,land:0,action:null,floor:line?4.2:0,top:null,started:false,way:0,dist:0,stall:0});
 export function travel(p,dt,drive,angle,auto){
  const oldX=p.x,oldS=p.s,oldYaw=p.yaw,oldV=p.v;
  p.land=Math.max(0,p.land-dt*4.8);
@@ -33,7 +33,7 @@ export function travel(p,dt,drive,angle,auto){
   p.v+=(desired-p.v)*ease(dt*(p.v>desired?9.8:4.85));
   if(p.v<.04&&!drive)p.v=0;
   let dx=Math.sin(p.yaw),ds=Math.cos(p.yaw);
-  const hit=city?scan(p,dx,ds):findObstacle(p,dx,ds);
+  const hit=p.up&&above(p,4.6)||(city?scan(p,dx,ds):findObstacle(p,dx,ds));
   const act=city&&hit&&hit.a<=hit.trigger&&p.v>.12?choose(p,hit,dx,ds):null;
   const go=hit&&(!city||!hit.block&&(hit.a>hit.trigger||act)||act)&&p.v>.12&&(drive>.01||p.v>2.05);
   approach=go?hit:null;

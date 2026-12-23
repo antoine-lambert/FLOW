@@ -103,7 +103,7 @@ async function render(name){
 }
 // ---- Live mix ---------------------------------------------------------------
 export function makeSound(){
- let ctx,bank,ready,flown=0,effects,town,music,tone,master,wind,windTone,cicada,mix={},on=true,tune=true,tick=0,cues=[],turn=0,breath=0,call=3,quiet=null;
+ let ctx,bank,ready,hum,flown=0,effects,town,music,tone,master,wind,windTone,cicada,mix={},on=true,tune=true,tick=0,cues=[],turn=0,breath=0,call=3,quiet=null;
  try{const s=JSON.parse(localStorage.getItem('flow-son')||'{}');on=s.on!==false;tune=s.tune!==false}catch{}
  const keep=()=>{try{localStorage.setItem('flow-son',JSON.stringify({on,tune}))}catch{}};
  const to=(param,v,time=.1)=>param.setTargetAtTime(v,ctx.currentTime,time);
@@ -124,6 +124,7 @@ export function makeSound(){
   effects=node(1);effects.connect(master);town=node(1);town.connect(master);
   tone=ctx.createBiquadFilter();tone.frequency.value=600;music=node(tune?.5:0);tone.connect(music).connect(master);
   windTone=ctx.createBiquadFilter();windTone.frequency.value=500;windTone.connect(town);
+  hum=node(0);{const tone0=ctx.createBiquadFilter();tone0.frequency.value=520;tone0.connect(hum).connect(town);for(const f of [87,131.5]){const o=ctx.createOscillator();o.type='sawtooth';o.frequency.value=f;o.connect(tone0);o.start()}}
   prepare().then(made=>{
    wind=loop(bank.wind[0],windTone);cicada=loop(bank.cicada[0],town);
    const at=ctx.currentTime+.1;for(const n in made)mix[n]=loop(made[n],tone,at);
@@ -176,8 +177,9 @@ export function makeSound(){
   hush(value){
    if(!ctx||quiet===value)return;quiet=value;to(town.gain,value?.25:1,.2);if(value)to(tone.frequency,420,.15);tick=0;
   },
-  update(dt,p,{flow,auto,racing,slow}){
+  update(dt,p,{flow,auto,racing,slow,hunt=0}){
    if(!live())return;
+   to(hum.gain,.005*Math.sign(hunt)+.085*hunt*hunt,.12);
    const a=p.action,speed=clamp((a?a.entry:p.v)/8.6);
    if(!a&&cues.length)cues=[];while(a&&cues.length&&a.t/a.duration>=cues[0][0])cues.shift()[1]();
    // Breath follows effort, one phase in, one phase out.

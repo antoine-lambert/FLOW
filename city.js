@@ -40,6 +40,17 @@ export function scan(p,dx,ds,range=4.6){
  }
  return null;
 }
+// A raised deck ahead, which a jump can catch from below.
+export function above(p,range=9.5){
+ const dx=Math.sin(p.yaw),ds=Math.cos(p.yaw);let best=null;
+ for(const o of supports){
+  const rise=o.y+o.h-p.floor;if(rise<1.7||rise>2.75||o.y<p.floor+1.9)continue;
+  const hit=ray(p.x,p.s,dx,ds,o);if(!hit||hit.a<.6||hit.a>range||best&&hit.a>best.a)continue;
+  best={...hit,b:{...o,h:rise},trigger:1.84};
+ }
+ return best;
+}
+export const roofed=(x,s,f)=>supports.some(o=>o.y>=f+1.9&&o.y<f+3.2&&inside(x,s,o,.6));
 function meet(p,dx,ds,o,f,d){
  const hit=ray(p.x,p.s,dx,ds,o)??{a:d,end:d,axis:'x'},top=o.y+o.h-f;
  const block={...hit,b:o,block:true,trigger:-1};
@@ -55,7 +66,7 @@ function edge(p,at,out,dx,ds,d,f){
  const from=supports.find(o=>inside(at(d-.12),at(d-.12,1),o)&&Math.abs(topAt(o,at(d-.12,1))-f)<.1)??objects[0];
  const base={a:d,end:d,axis:'x',b:from,trigger:.5};
  // Another roof within reach, or a wall to catch across the gap.
- for(let L=d+.3;L<d+Math.min(p.boost>0?6.9:5,.62*p.v+.3);L+=.08){
+ if(!p.low)for(let L=d+.3;L<d+Math.min(p.boost>0?6.9:5,.62*p.v+.3);L+=.08){
   if(out(L+.5))break;
   const o=solid(at(L),at(L,1),f+.72);
   if(o){

@@ -2,7 +2,7 @@ import * as T from './three.module.min.js';
 import {athlete} from './runner.js';
 import {gates} from './course.js';
 import {shortcuts} from './quartier.js';
-import {city} from './arena.js';
+import {city,line} from './arena.js';
 // What the rules look like in the scene: take-off ring, checkpoints, trail and ghost.
 export function makeEffects(scene){
  const flat=(color,opacity)=>new T.MeshBasicMaterial({color,transparent:true,opacity,depthWrite:false,side:T.DoubleSide,fog:false});
@@ -19,7 +19,19 @@ export function makeEffects(scene){
  const here=column(),then=column();then.material.uniforms.force.value=.3;
  // Golden arrows where a surge opens a shortcut: brighter once the gauge allows it.
  const gilt=flat(new T.Color(2.1,1.25,.2),.5),arrow=new T.Shape([[-.62,-.3],[0,.32],[.62,-.3],[.62,.06],[0,.68],[-.62,.06]].map(q=>new T.Vector2(...q)));
- const arrows=city?shortcuts.flatMap(([x,s,y,a])=>[0,1,2].map(i=>{const o=new T.Mesh(new T.ShapeGeometry(arrow),gilt),d=(i-2)*1.05-.75;o.rotation.set(-Math.PI/2,0,-a);o.position.set(x+Math.sin(a)*d,y+.03,-s-Math.cos(a)*d);o.renderOrder=3;scene.add(o);return o})):[];
+ const arrows=city&&!line?shortcuts.flatMap(([x,s,y,a])=>[0,1,2].map(i=>{const o=new T.Mesh(new T.ShapeGeometry(arrow),gilt),d=(i-2)*1.05-.75;o.rotation.set(-Math.PI/2,0,-a);o.position.set(x+Math.sin(a)*d,y+.03,-s-Math.cos(a)*d);o.renderOrder=3;scene.add(o);return o})):[];
+ // Seen from the side: a ring to run into, with the gesture it asks for above it.
+ const face=(g,color)=>{const o=new T.Mesh(g,new T.MeshBasicMaterial({color,transparent:true,depthTest:false,depthWrite:false,fog:false}));o.renderOrder=9;o.visible=false;scene.add(o);return o};
+ const tints={tap:new T.Color(1.5,1.5,1.5),up:new T.Color(2.1,1.25,.2),low:new T.Color(.3,1.5,2)};
+ const hoop=line&&{ring:face(new T.RingGeometry(.52,.6,40),0xffffff),closing:face(new T.RingGeometry(.53,.6,40),0xffffff),marks:[0,1].map(()=>face(new T.ShapeGeometry(arrow),0xffffff))};
+ function sign(p,next,t){
+  const show=next&&next.eta<1.7&&next.left>-.35;for(const o of [hoop.ring,hoop.closing,...hoop.marks])o.visible=!!show;if(!show)return;
+  const x=p.x+next.left,y=p.floor+1.02,k=Math.max(0,next.eta),c=tints[next.ask]??tints.tap,now=k<.13;
+  hoop.ring.position.set(x,y,.2);hoop.closing.position.set(x,y,.2);hoop.closing.scale.setScalar(1+k*1.7);
+  hoop.ring.material.color.copy(now?tints.up:c);hoop.closing.material.color.copy(now?tints.up:c);hoop.ring.material.opacity=.95;hoop.closing.material.opacity=Math.max(0,.9-k*.5);
+  const way=next.ask==='low'?-1:1,some=next.ask!=='tap'||next.bold;
+  hoop.marks.forEach((o,i)=>{o.visible=some;o.position.set(x,y+way*0+1.02+i*.3+(way>0?.09:-.09)*Math.sin(t*9),.2);o.rotation.z=way>0?0:Math.PI;o.scale.setScalar(.62);o.material.color.copy(next.ask==='tap'?tints.up:c);o.material.opacity=next.ask==='tap'?.75:1});
+ }
  // Trail behind the runner
  const n=26,path=[],trail=new T.BufferGeometry(),pos=new Float32Array(n*6),fade=new Float32Array(n*2),ids=[];
  for(let i=0;i<n;i++){fade[i*2]=fade[i*2+1]=(1-i/(n-1))**1.5;if(i)ids.push(i*2-2,i*2-1,i*2,i*2,i*2-1,i*2+1)}
@@ -44,14 +56,15 @@ export function makeEffects(scene){
  return {
   update({p,y,t,dt,camera,next,race,flow,ghostRunner}){
    gilt.opacity=p.boost>0||flow>=.5?.72+.28*Math.sin(t*7):.3;
-   const show=!!next&&next.eta<1.05&&next.left>-.2;goal.visible=closing.visible=show;
+   if(line)sign(p,next,t);
+   const show=!line&&!!next&&next.eta<1.05&&next.left>-.2;goal.visible=closing.visible=show;
    if(show){
     const x=p.x+Math.sin(p.yaw)*next.left,s=p.s+Math.cos(p.yaw)*next.left,k=Math.max(0,next.eta);
     goal.position.set(x,p.floor+.035,-s);closing.position.set(x,p.floor+.04,-s);closing.scale.setScalar(1+k*3.4);
     const c=k<.13?gold:white;goal.material.color.copy(c);closing.material.color.copy(c);closing.material.opacity=.95-k*.6;
    }
    for(const [o,i] of [[here,0],[then,1]]){
-    const g=race&&!race.done&&gates[race.next+i];o.visible=!!g;if(g){o.position.set(g[0],g[2]+.02,-g[1]);o.material.uniforms.time.value=t}
+    const g=race&&!race.done&&(line?i?null:gates.at(-1):gates[race.next+i]);o.visible=!!g;if(g){o.position.set(g[0],g[2]+.02,-g[1]);o.material.uniforms.time.value=t}
    }
    path.unshift([p.x,y+.12,-p.s]);if(path.length>n||path.length>1&&Math.hypot(path[0][0]-path[1][0],path[0][2]-path[1][2])>2)path.length=Math.min(path.length,path.length>n?n:1);
    for(let i=0;i<n;i++){const q=path[Math.min(i,path.length-1)],h=.2*(1-i/n)+.02;pos.set([q[0],q[1]-h,q[2],q[0],q[1]+h,q[2]],i*6)}

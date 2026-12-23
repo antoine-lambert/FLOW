@@ -1,8 +1,10 @@
 // Plan coordinates use x for east and s for north. The renderer uses z = -s.
-export const limit=28.65;
 import {cityObjects} from './quartier.js';
+import {lineObjects} from './toits.js';
 // The level is chosen by the address: ?niveau=ville opens the old town.
-export const city=typeof location!=='undefined'&&/niveau=ville/.test(location.search);
+// ?niveau=toits opens the level in one line, which follows the rules of the town.
+const address=typeof location!=='undefined'?location.search:'';
+export const line=/niveau=toits/.test(address),city=line||/niveau=ville/.test(address),limit=line?1e4:28.65;
 const plaza=[
  [0,-20,'wall',4.4,.62],[0,-10,'rail',4.8,.18],[0,0,'tower',5.6,5.6],[0,11,'gate',4.8,1.05],[0,20,'pool',5,2.4],
  [-20,-20,'bench',4,.68],[-10,-19,'tower',4.5,4.2],[10,-20,'garden',.98,4.7],[20,-20,'rail',5,.18],
@@ -12,7 +14,7 @@ const plaza=[
  [-20,20,'wall',4.7,.64],[-10,20,'pool',2.4,4.8],[10,20,'tower',4.6,4.5],[20,20,'bench',4.3,.73],
  [-6,-25,'rail',.18,3.8],[6,25,'rail',.18,3.8],[-25,-5,'bench',.66,3.45],[25,6,'wall',.65,3.4]
 ].map(([x,s,kind,w,d],id)=>({id,x,s,kind,w,d,h:({tower:id===2?2.45:2.08,wall:.98,rail:1.12,bench:.53,gate:2.52,pool:.12,garden:.78})[kind]}));
-export const objects=city?cityObjects:plaza;
+export const objects=line?lineObjects:city?cityObjects:plaza;
 export const clamp=(x,a,b)=>Math.max(a,Math.min(x,b));
 export const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
 export const inside=(x,s,b,r=0)=>Math.abs(x-b.x)<b.w/2+r&&Math.abs(s-b.s)<b.d/2+r;
@@ -88,7 +90,7 @@ export function plan(p,hit){
   const ix=X+dx*point,is=S+ds*point,on=p.modern?1.15:1.72;
   tx=b.x+clamp(ix-b.x+dx*on,-b.w/2+.92,b.w/2-.92);
   ts=b.s+clamp(is-b.s+ds*on,-b.d/2+.92,b.d/2-.92);
-  duration=p.modern?1:.92;
+  duration=line?.84:p.modern?1:.92;
  }else if(wall){
   const end=wall.start+wall.t*3.9,off=wall.face-wall.n*1.15;
   tx=wall.onX?off:end;ts=wall.onX?end:off;duration=.56;
@@ -138,7 +140,7 @@ export function plan(p,hit){
  // Somersaults keep the speed of the run instead of hanging in the air.
  if(p.modern&&['flip','sideflip','twist','gainer'].includes(type))duration=clamp(length/entry,b.h>.9?.74:b.h>.4?.7:.64,.78);
  const vrille=bold&&usual==='dropflip';
- return {type,vrille,name:vrille?'droptwist':undefined,target:b,entry,exit:Math.max(1.7,entry*(type==='climb'?p.modern?.58:.76:type==='drop'?p.modern?.8:.88:type==='soft'?.55:type==='dropflip'?.9:.985)),pace,
+ return {type,vrille,name:vrille?'droptwist':undefined,target:b,entry,exit:Math.max(1.7,entry*(type==='climb'?line?.84:p.modern?.58:.76:type==='drop'?p.modern?.8:.88:type==='soft'?.55:type==='dropflip'?.9:.985)),pace,
   b:{y:p.floor,h:b.h,s:point,type,down:!!hit.drop},x:X,s:S,dx:ax,ds:az,yaw:Math.atan2(ax,az),from:p.yaw,
   side:wall?wall.onX?Math.sign(wall.n*wall.t):-Math.sign(wall.n*wall.t):(cross?dx:-ds)>.01?-1:1,wall,down:!!hit.drop,tx,ts,length,duration,t:0,modern:p.modern};
 }
