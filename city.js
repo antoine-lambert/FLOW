@@ -1,5 +1,5 @@
 // Moving through stacked floors: what lies ahead, and which move answers it.
-import {objects,inside,ray,plan,reachOf,clamp,limit} from './arena.js';
+import {objects,inside,ray,plan,daring,reachOf,clamp,limit} from './arena.js';
 const supports=objects.filter(o=>o.kind==='tower'||o.kind==='stairs');
 const topAt=(o,s)=>o.y+(o.kind==='stairs'?o.h*clamp((s-o.s)/o.d+.5,0,1):o.h);
 // Height of the floor under a point, for someone standing at height f.
@@ -55,7 +55,7 @@ function edge(p,at,out,dx,ds,d,f){
  const from=supports.find(o=>inside(at(d-.12),at(d-.12,1),o)&&Math.abs(topAt(o,at(d-.12,1))-f)<.1)??objects[0];
  const base={a:d,end:d,axis:'x',b:from,trigger:.5};
  // Another roof within reach, or a wall to catch across the gap.
- for(let L=d+.3;L<d+Math.min(5,.62*p.v+.3);L+=.08){
+ for(let L=d+.3;L<d+Math.min(p.boost>0?6.9:5,.62*p.v+.3);L+=.08){
   if(out(L+.5))break;
   const o=solid(at(L),at(L,1),f+.72);
   if(o){
@@ -67,12 +67,14 @@ function edge(p,at,out,dx,ds,d,f){
   if(h>f-1.25&&Math.abs(surface(at(L+.55),at(L+.55,1),f,.72)-h)<.05&&!solid(at(L+.55),at(L+.55,1),h,.25))return {...base,leap:true,land:h,far:L+.5};
  }
  // Otherwise go down, landing as far as this speed allows.
- const most=p.v<4.2?Math.max(1.1,.55*p.v-.3):5.6;
+ // A surge carries further and allows falls that are refused otherwise.
+ const surge=p.boost>0&&p.v>7,most=p.v<4.2?Math.max(1.1,.55*p.v-.3):surge?10.5:5.6;
  // First look for a landing with room to run on, then for any landing.
  for(const room of [1.7,.35])for(let r=most;r>1;r-=.15){
   const x=at(d+r),s=at(d+r,1);if(out(d+r+room))continue;
   const h=surface(x,s,f-.4,0),fall=f-h;
-  if(fall>3.3||solid(x,s,h,.35)||Math.abs(surface(at(d+r+room),at(d+r+room,1),f-.4,0)-h)>.05||solid(at(d+r+room),at(d+r+room,1),h))continue;
+  // A small step down gives little time to travel.
+  if(fall>(surge?4.95:3.3)||r>(2.6+fall*1.4)*(surge?1.35:1)||solid(x,s,h,.35)||Math.abs(surface(at(d+r+room),at(d+r+room,1),f-.4,0)-h)>.05||solid(at(d+r+room),at(d+r+room,1),h))continue;
   let clear=true;
   for(let q=.3;q<r&&clear;q+=.2)clear=surface(at(d+q),at(d+q,1),f-.4,0)<=h+(r-q)*1.2+.05&&!(q>r*.6&&solid(at(d+q),at(d+q,1),h));
   if(clear)return {...base,down:true,land:h,fall,far:d+r};
@@ -87,11 +89,13 @@ export function choose(p,hit,dx,ds){
    tx:p.x+dx*length,ts:p.s+ds*length,length,t:0,modern:true,land:hit.land};
   if(hit.leap){
    const rise=hit.land-f,duration=clamp(length/Math.max(v,3.6),.5,.85);
+   if(p.bold&&daring(p,hit))return {...common,type:'flip',name:'leapflip',exit:Math.max(1.7,v*.95),duration:clamp(length/v,.68,.85),fall:rise,b:{y:f,h:0,s:length/2,type:'leap'}};
    return {...common,type:'leap',exit:Math.max(1.7,v*.97),duration,fall:rise,lift:Math.max(.42,duration*duration*1.32)+Math.max(0,rise)*.45,b:{y:f,h:0,s:length/2,type:'leap'}};
   }
-  const r=length-hit.a,h=hit.fall,type=v<4.2||h<1.9||r<2.4?'soft':r>3.6&&hit.b.id%2?'drop':'dropflip';
+  const r=length-hit.a,h=hit.fall,usual=v<4.2||h<1.9||r<2.4?'soft':h>3.3||r>3.6&&hit.b.id%2?'drop':'dropflip',bold=p.bold&&daring(p,hit);
+  const type=bold?'dropflip':usual,vrille=bold&&usual==='dropflip';
   const duration={soft:.72*Math.sqrt((h+.2)/2.28),dropflip:.83*Math.sqrt(h/2.08),drop:1.14*(.46+.54*Math.sqrt(h/2.45))}[type];
-  return {...common,type,duration,exit:Math.max(1.7,v*{soft:.55,dropflip:.9,drop:.8}[type]),b:{y:f,h,s:hit.a,type,down:true}};
+  return {...common,type,vrille,name:vrille?'droptwist':undefined,duration,exit:Math.max(1.7,v*{soft:.55,dropflip:.9,drop:.8}[type]),b:{y:f,h,s:hit.a,type,down:true}};
  }
  if(hit.block&&!hit.wall)return null;
  const a=plan(p,hit);if(hit.arm)a.name='arm';

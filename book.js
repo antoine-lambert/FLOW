@@ -21,6 +21,8 @@ export const figures={
  soft:['Saut de fond amorti','Quitte une plateforme au petit trot.'],
  leap:['Saut de toit en toit','Vieille ville : cours vers le bord d’un toit, face à un autre toit proche.'],
  arm:['Saut de bras','Vieille ville : saute un vide vers un mur plus haut et attrape son rebord.'],
+ leapflip:['Salto de toit en toit','Vieille ville : glisse FLOW vers le haut avant de sauter vers un autre toit.'],
+ droptwist:['Salto vrillé en contrebas','Glisse FLOW vers le haut avant une descente où tu ferais déjà un salto.'],
  slide:['Glissade','Vise l’ouverture sous un portique bleu.']
 };
 const groups=[

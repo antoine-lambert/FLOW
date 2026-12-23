@@ -101,6 +101,16 @@ nav button{font-weight:700;background:#162535ba;border-radius:30px;padding:14px 
 #act svg{position:absolute;inset:0;overflow:visible}
 #act span{font-weight:1000;font-style:italic;font-size:17px;letter-spacing:.02em}
 #near{transform-origin:50% 50%;opacity:0}
+#act #bold{inset:auto;top:9%;left:38%;width:24%;height:24%;opacity:0;transition:opacity .12s}
+#flow:after{content:'';position:absolute;left:50%;top:-3px;bottom:-3px;width:2px;background:#fff}
+#surge{position:absolute;right:calc(max(calc(var(--edge) + 6px),env(safe-area-inset-right)) + clamp(92px,21vmin,128px) + 12px);bottom:calc(var(--safeB) + 14px);width:clamp(62px,14vmin,84px);aspect-ratio:1;border-radius:50%;background:#251e39a8;border:1px solid #fff6;display:grid;place-content:center;justify-items:center;gap:1px;opacity:.45;touch-action:none;transition:opacity .2s,background .2s}
+#surge svg{width:24px;height:24px}
+#surge span{font-size:10px;font-weight:900;letter-spacing:.08em}
+#surge.ready{opacity:1;background:#c98a12;border-color:#ffe9a8}
+#surge.now{animation:beat .4s infinite alternate}
+#surge.on{opacity:1;background:#ff5724}
+@keyframes beat{to{transform:scale(1.14);background:#ffb52e}}
+#count{position:absolute;left:50%;top:40%;transform:translate(-50%,-50%);font-size:clamp(70px,22vmin,150px);font-weight:1000;font-style:italic;text-shadow:0 4px 18px #1b1230b0;pointer-events:none}
 #auto{width:58px!important;right:max(calc(var(--edge) + 6px),env(safe-area-inset-right));bottom:calc(var(--safeB) + 24px + clamp(92px,21vmin,128px))}
 #auto span{font-size:8.5px}
 #tip,#move{bottom:calc(var(--safeB) + 24px)!important}
@@ -121,7 +131,9 @@ nav button{font-weight:700;background:#162535ba;border-radius:30px;padding:14px 
 <div id="race" hidden><b id="time">0:00,00</b><span id="split"></span></div>
 <div id="way" hidden><svg viewBox="0 0 24 24"><path d="M12 2L20 20L12 15.5L4 20Z" fill="#ffb43a" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/></svg><span></span></div>
 <div id="flow"><i></i><b></b></div><div id="grade"></div>
-<button id="act" aria-label="Appuyer au bon moment"><svg viewBox="0 0 100 100" fill="none"><circle id="near" cx="50" cy="50" r="46" stroke="#fff" stroke-width="3"/><circle cx="50" cy="50" r="34" stroke="#ffffff90" stroke-width="2"/></svg><span>FLOW</span></button>
+<button id="surge" aria-label="Élan : dépenser la moitié de la jauge"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M13.5 1L4 14h6.2L8.6 23L20 9.2h-6.8z"/></svg><span>ÉLAN</span></button>
+<div id="count"></div>
+<button id="act" aria-label="Toucher au bon moment, ou glisser vers le haut pour un salto"><svg id="bold" viewBox="0 0 24 24" fill="none" stroke="#ffd75a" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 13L12 5L20 13M4 21L12 13L20 21"/></svg><svg viewBox="0 0 100 100" fill="none"><circle id="near" cx="50" cy="50" r="46" stroke="#fff" stroke-width="3"/><circle cx="50" cy="50" r="34" stroke="#ffffff90" stroke-width="2"/></svg><span>FLOW</span></button>
 <div id="tools">
 <button id="restart" class="round" aria-label="Recommencer" title="Recommencer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10a8.3 8.3 0 1 1 1.4 7M4 4v6h6"/></svg></button>
 <button id="pause" class="round" aria-label="Pause" title="Pause"><svg viewBox="0 0 24 24" fill="white"><rect x="5" y="4" width="5" height="16" rx="1"/><rect x="14" y="4" width="5" height="16" rx="1"/></svg></button>
@@ -144,6 +156,6 @@ nav button{font-weight:700;background:#162535ba;border-radius:30px;padding:14px 
 <a target="_blank" rel="noopener" href="https://pkfr.world/tutorials/">PKFR · Répertoire de mouvements</a>
 <a target="_blank" rel="noopener" href="https://www.sgf.sk/userfiles/file/Sekcie/parkour/Dokumenty/Table%20of%20tricks%20.pdf">SGF · Répertoire technique</a></details></div>
 </div><p style="margin:10px 0 0;font-size:11px;opacity:.65;text-align:center">Course, glissade, roulade et passants : animations de Quaternius (CC0) · Fruits, glaces et cafés : Kenney (CC0)</p></div>
-<script type="importmap">{"imports":{"./arena.js":"./arena.js?v=2e2d1e5","./body.js":"./body.js?v=2e2d1e5","./book.js":"./book.js?v=2e2d1e5","./cel.js":"./cel.js?v=2e2d1e5","./city.js":"./city.js?v=2e2d1e5","./control.js":"./control.js?v=2e2d1e5","./course.js":"./course.js?v=2e2d1e5","./effets.js":"./effets.js?v=2e2d1e5","./facade.js":"./facade.js?v=2e2d1e5","./foule.js":"./foule.js?v=2e2d1e5","./game.js":"./game.js?v=2e2d1e5","./gestes-foule.js":"./gestes-foule.js?v=2e2d1e5","./gestes.js":"./gestes.js?v=2e2d1e5","./image.js":"./image.js?v=2e2d1e5","./lumiere.js":"./lumiere.js?v=2e2d1e5","./merge.js":"./merge.js?v=2e2d1e5","./mime.js":"./mime.js?v=2e2d1e5","./motifs.js":"./motifs.js?v=2e2d1e5","./motion.js":"./motion.js?v=2e2d1e5","./objets.js":"./objets.js?v=2e2d1e5","./quartier.js":"./quartier.js?v=2e2d1e5","./runner.js":"./runner.js?v=2e2d1e5","./soft.js":"./soft.js?v=2e2d1e5","./son.js":"./son.js?v=2e2d1e5","./terrasse.js":"./terrasse.js?v=2e2d1e5","./three.core.min.js":"./three.core.min.js?v=2e2d1e5","./three.module.min.js":"./three.module.min.js?v=2e2d1e5","./vie.js":"./vie.js?v=2e2d1e5","./ville.js":"./ville.js?v=2e2d1e5","./world.js":"./world.js?v=2e2d1e5"}}</script>
-<script type="module" src="game.js?v=2e2d1e5"></script>
+<script type="importmap">{"imports":{"./arena.js":"./arena.js?v=6bd9c74","./body.js":"./body.js?v=6bd9c74","./book.js":"./book.js?v=6bd9c74","./cel.js":"./cel.js?v=6bd9c74","./city.js":"./city.js?v=6bd9c74","./control.js":"./control.js?v=6bd9c74","./course.js":"./course.js?v=6bd9c74","./effets.js":"./effets.js?v=6bd9c74","./facade.js":"./facade.js?v=6bd9c74","./foule.js":"./foule.js?v=6bd9c74","./game.js":"./game.js?v=6bd9c74","./gestes-foule.js":"./gestes-foule.js?v=6bd9c74","./gestes.js":"./gestes.js?v=6bd9c74","./image.js":"./image.js?v=6bd9c74","./lumiere.js":"./lumiere.js?v=6bd9c74","./merge.js":"./merge.js?v=6bd9c74","./mime.js":"./mime.js?v=6bd9c74","./motifs.js":"./motifs.js?v=6bd9c74","./motion.js":"./motion.js?v=6bd9c74","./objets.js":"./objets.js?v=6bd9c74","./quartier.js":"./quartier.js?v=6bd9c74","./runner.js":"./runner.js?v=6bd9c74","./soft.js":"./soft.js?v=6bd9c74","./son.js":"./son.js?v=6bd9c74","./terrasse.js":"./terrasse.js?v=6bd9c74","./three.core.min.js":"./three.core.min.js?v=6bd9c74","./three.module.min.js":"./three.module.min.js?v=6bd9c74","./vie.js":"./vie.js?v=6bd9c74","./ville.js":"./ville.js?v=6bd9c74","./world.js":"./world.js?v=6bd9c74"}}</script>
+<script type="module" src="game.js?v=6bd9c74"></script>
 </body></html>

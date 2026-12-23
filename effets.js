@@ -1,6 +1,8 @@
 import * as T from './three.module.min.js';
 import {athlete} from './runner.js';
 import {gates} from './course.js';
+import {shortcuts} from './quartier.js';
+import {city} from './arena.js';
 // What the rules look like in the scene: take-off ring, checkpoints, trail and ghost.
 export function makeEffects(scene){
  const flat=(color,opacity)=>new T.MeshBasicMaterial({color,transparent:true,opacity,depthWrite:false,side:T.DoubleSide,fog:false});
@@ -15,6 +17,9 @@ export function makeEffects(scene){
   const o=new T.Mesh(new T.CylinderGeometry(1.5,1.5,5.5,28,1,true).translate(0,2.75,0),m);o.visible=false;o.renderOrder=2;scene.add(o);return o;
  };
  const here=column(),then=column();then.material.uniforms.force.value=.3;
+ // Golden arrows where a surge opens a shortcut: brighter once the gauge allows it.
+ const gilt=flat(new T.Color(2.1,1.25,.2),.5),arrow=new T.Shape([[-.62,-.3],[0,.32],[.62,-.3],[.62,.06],[0,.68],[-.62,.06]].map(q=>new T.Vector2(...q)));
+ const arrows=city?shortcuts.flatMap(([x,s,y,a])=>[0,1,2].map(i=>{const o=new T.Mesh(new T.ShapeGeometry(arrow),gilt),d=(i-2)*1.05-.75;o.rotation.set(-Math.PI/2,0,-a);o.position.set(x+Math.sin(a)*d,y+.03,-s-Math.cos(a)*d);o.renderOrder=3;scene.add(o);return o})):[];
  // Trail behind the runner
  const n=26,path=[],trail=new T.BufferGeometry(),pos=new Float32Array(n*6),fade=new Float32Array(n*2),ids=[];
  for(let i=0;i<n;i++){fade[i*2]=fade[i*2+1]=(1-i/(n-1))**1.5;if(i)ids.push(i*2-2,i*2-1,i*2,i*2,i*2-1,i*2+1)}
@@ -38,6 +43,7 @@ export function makeEffects(scene){
  }
  return {
   update({p,y,t,dt,camera,next,race,flow,ghostRunner}){
+   gilt.opacity=p.boost>0||flow>=.5?.72+.28*Math.sin(t*7):.3;
    const show=!!next&&next.eta<1.05&&next.left>-.2;goal.visible=closing.visible=show;
    if(show){
     const x=p.x+Math.sin(p.yaw)*next.left,s=p.s+Math.cos(p.yaw)*next.left,k=Math.max(0,next.eta);
@@ -49,7 +55,7 @@ export function makeEffects(scene){
    }
    path.unshift([p.x,y+.12,-p.s]);if(path.length>n||path.length>1&&Math.hypot(path[0][0]-path[1][0],path[0][2]-path[1][2])>2)path.length=Math.min(path.length,path.length>n?n:1);
    for(let i=0;i<n;i++){const q=path[Math.min(i,path.length-1)],h=.2*(1-i/n)+.02;pos.set([q[0],q[1]-h,q[2],q[0],q[1]+h,q[2]],i*6)}
-   trail.attributes.position.needsUpdate=true;tail.material.uniforms.force.value=Math.max(0,flow-.2)*1.25;tail.visible=flow>.2;
+   trail.attributes.position.needsUpdate=true;tail.material.uniforms.force.value=p.boost>0?1.6:Math.max(0,flow-.2)*1.25;tail.visible=flow>.2||p.boost>0;
    if(ghostRunner){
     ghost??=makeGhost();const d=Math.hypot(ghostRunner.x-p.x,ghostRunner.s-p.s);
     ghost.pose(ghostRunner,t);ghost.blob.visible=false;

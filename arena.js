@@ -73,11 +73,15 @@ const pickType=(b,speed,slant,modern)=>{
  case 'pool':return speed<5.4?'precision':slant>.39?'sideflip':b.x===20||b.x===18.6?'twist':'flip';
  }
 };
+// Moves that a runner can turn into a somersault, when asked to.
+export const daring=(p,hit)=>p.modern&&p.v>=4.6&&(hit.leap?true:hit.down?hit.fall>=1.5:hit.drop?true:!hit.block&&['wall','rail','bench','garden','pool'].includes(hit.b.kind));
+const somersault={wall:'flip',rail:'sideflip',bench:'gainer',garden:'twist',pool:'twist'};
 export function plan(p,hit){
  const b=hit.b,dx=Math.sin(p.yaw),ds=Math.cos(p.yaw),cross=b.w>b.d;
  const slant=Math.abs(cross?dx:ds);
  const wall=p.modern&&!hit.drop?wallRun(p,hit,dx,ds):null;
- const type=hit.drop?p.modern?leave(b,p.v):'drop':wall?'tictac':pickType(b,p.v,slant,p.modern);
+ const usual=hit.drop?p.modern?leave(b,p.v):'drop':wall?'tictac':pickType(b,p.v,slant,p.modern);
+ const bold=p.bold&&daring(p,hit),type=!bold?usual:hit.drop?'dropflip':usual===somersault[b.kind]?'gainer':somersault[b.kind];
  const X=p.x,S=p.s;
  let tx,ts,point=Math.max(0,hit.a),duration;
  if(type==='climb'){
@@ -130,10 +134,11 @@ export function plan(p,hit){
  else if(!hit.drop)point=exact?(exact.a+exact.end)*.5:length/2;
  const entry=p.v,pace=clamp(entry/7.95,0,1);
  if(type!=='soft')duration*=1+.34*(1-pace);
- duration=Math.max(duration,length/9.3);
+ duration=Math.max(duration,length/(p.boost>0?10.8:9.3));
  // Somersaults keep the speed of the run instead of hanging in the air.
- if(p.modern&&['flip','sideflip','twist','gainer'].includes(type))duration=clamp(length/entry,.64,.76);
- return {type,target:b,entry,exit:Math.max(1.7,entry*(type==='climb'?p.modern?.58:.76:type==='drop'?p.modern?.8:.88:type==='soft'?.55:type==='dropflip'?.9:.985)),pace,
+ if(p.modern&&['flip','sideflip','twist','gainer'].includes(type))duration=clamp(length/entry,b.h>.9?.74:b.h>.4?.7:.64,.78);
+ const vrille=bold&&usual==='dropflip';
+ return {type,vrille,name:vrille?'droptwist':undefined,target:b,entry,exit:Math.max(1.7,entry*(type==='climb'?p.modern?.58:.76:type==='drop'?p.modern?.8:.88:type==='soft'?.55:type==='dropflip'?.9:.985)),pace,
   b:{y:p.floor,h:b.h,s:point,type,down:!!hit.drop},x:X,s:S,dx:ax,ds:az,yaw:Math.atan2(ax,az),from:p.yaw,
   side:wall?wall.onX?Math.sign(wall.n*wall.t):-Math.sign(wall.n*wall.t):(cross?dx:-ds)>.01?-1:1,wall,down:!!hit.drop,tx,ts,length,duration,t:0,modern:p.modern};
 }

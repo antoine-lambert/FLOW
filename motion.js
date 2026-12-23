@@ -101,7 +101,7 @@ export function rise(a){
  case 'reverse':return a.target.h-(a.modern?.09:.055);
  case 'split':return a.target.h-.055;
  case 'jump':case 'precision':return a.modern&&a.type==='jump'?.67: .57+.17*a.pace;
- case 'flip':case 'sideflip':case 'twist':case 'gainer':return a.modern?1.96*a.duration**2:1.04;
+ case 'flip':case 'sideflip':case 'twist':case 'gainer':return a.modern?1.96*a.duration**2+(a.type==='flip'&&a.b.type==='flip'&&a.target.h>.9?.22:0):1.04;
  }
  return 0;
 }
@@ -173,7 +173,7 @@ export function motion(a,u,neutral,pose){
   y=b.y+sail(a,u)+mix(still-b.y-.87,still-b.y-.93,smooth((u-.4)/.2))*(1-pulse(u,0,.3,.6,1));
   w=pulse(u,0,.2,.8,1);
   if(type==='soft'){tuck=pulse(u,.08,.34,.5,.8);lean=mix(lean,-.3,w)}
-  else {spin=-turn*track(snap,u);tuck=pulse(u,.12,.34,.55,.8);lean-=.3*tuck}
+  else {spin=-turn*track(snap,u);tuck=pulse(u,.12,.34,.55,.8);lean-=.3*tuck;if(a.vrille)twist=k*turn*track(snap,sat((u-.05)/.9))}
  }else if(['flip','sideflip','twist'].includes(type)){
   const turned=a.modern?snap:open,angle=-turn*track(turned,u);
   if(type==='sideflip')tilt=angle*k;
