@@ -150,7 +150,7 @@ function pause(){
  paused=!paused;release();
  $('hud').hidden=paused;$('veil').hidden=!paused;
  if(paused){
-  $('info').innerHTML=line?'Il court tout seul, le drone aussi. Choisis chaque figure dès qu’elle s’affiche : <b>touche</b>, <b>glisse vers le haut</b> (salto, passerelle) ou <b>vers le bas</b> (glissade, descente). Touche encore pile dans le cercle pour un « Parfait ». <b>Glisse vers l’avant</b> : élan, avec une demi-jauge.':racing?'Passe les colonnes de lumière dans l’ordre, par le chemin que tu veux. <b>Touche FLOW</b> quand l’anneau se ferme : figure rapide. <b>Glisse FLOW vers le haut</b> juste avant : salto risqué, qui remplit bien plus la jauge. <b>ÉLAN</b> en dépense la moitié : tu files et tu franchis les passages aux flèches dorées.':city?'Grimpe jusqu’au drapeau du belvédère, à 11 mètres. Les bords orange et les chevrons montrent où tu peux monter. Cours vers le bord d’un toit pour sauter ; au petit trot, tu te laisses descendre. Touche FLOW quand l’anneau au sol se ferme pour gagner de la vitesse. AUTO fait le tour complet du quartier.':(modern?'V5 · ':'V4 · ')+'Cours librement au stick. Glisse sur le décor pour orienter la caméra.<br><br>AUTO explore la place. Touche Profil pour comparer la V4 et la V5 au ralenti. Reprends le stick pour choisir ta direction.<br><br>Ouvre FIGURES pour voir les gestes et leurs conditions. Tes découvertes sont conservées au redémarrage.';
+  $('info').innerHTML=line?'Il court tout seul, le drone aussi. Chaque obstacle a sa figure. Suis la flèche dès qu’elle s’affiche : <b>glisse vers le haut</b> pour passer par-dessus, <b>vers le bas</b> pour passer dessous ou descendre. Pile dans le cercle, c’est « Parfait ». <b>Glisse vers l’avant</b> : élan, avec une demi-jauge.':racing?'Passe les colonnes de lumière dans l’ordre, par le chemin que tu veux. <b>Touche FLOW</b> quand l’anneau se ferme : figure rapide. <b>Glisse FLOW vers le haut</b> juste avant : salto risqué, qui remplit bien plus la jauge. <b>ÉLAN</b> en dépense la moitié : tu files et tu franchis les passages aux flèches dorées.':city?'Grimpe jusqu’au drapeau du belvédère, à 11 mètres. Les bords orange et les chevrons montrent où tu peux monter. Cours vers le bord d’un toit pour sauter ; au petit trot, tu te laisses descendre. Touche FLOW quand l’anneau au sol se ferme pour gagner de la vitesse. AUTO fait le tour complet du quartier.':(modern?'V5 · ':'V4 · ')+'Cours librement au stick. Glisse sur le décor pour orienter la caméra.<br><br>AUTO explore la place. Touche Profil pour comparer la V4 et la V5 au ralenti. Reprends le stick pour choisir ta direction.<br><br>Ouvre FIGURES pour voir les gestes et leurs conditions. Tes découvertes sont conservées au redémarrage.';
  }
 }
 function closeBook(){
@@ -181,7 +181,7 @@ function teach(){
  if(line){
   // One bit per gesture already mastered.
   if(!p.started||wait>0||p.action||game.order){$('tip').style.opacity=!p.started&&wait>9?1:0;return}
-  const say=next&&next.eta<1.7?next.ask==='low'?!(learnt&4)&&'Glisse vers le bas : passe dessous':next.up?!(learnt&2)&&'Glisse vers le haut : monte sur la passerelle':!(learnt&1)?'Touche l’écran : il fera la figure affichée':next.bold&&!(learnt&2)&&'Glisse vers le haut : salto':!(learnt&8)&&game.flow>=surge.cost&&'Glisse vers l’avant : élan';
+  const say=next&&next.eta<1.7?next.ask==='low'?!(learnt&4)&&(next.now==='down'?'Glisse vers le bas : descends':'Glisse vers le bas : passe dessous'):next.up?!(learnt&2)&&'Glisse vers le haut : monte sur la passerelle':!(learnt&2)?'Glisse vers le haut : passe par-dessus':!(learnt&8)&&game.flow>=surge.cost&&'Glisse vers l’avant : élan':!(learnt&8)&&game.flow>=surge.cost&&'Glisse vers l’avant : élan';
   if(say)$('tip').textContent=say;$('tip').style.opacity=say?1:0;return;
  }
  if(auto||!p.started||wait>0)return;
@@ -203,7 +203,7 @@ function finish(){
  if(record0){best={v:version,time,splits:game.race.splits,frames:record.join(';')};try{localStorage.setItem(slot,JSON.stringify(best))}catch{}}
  const aim=[...medals].reverse().find(m=>time>m[1]);
  paused=true;release();$('hud').hidden=true;$('veil').hidden=false;$('title').textContent=clock(time);$('resume').textContent='Rejouer';$('again').hidden=true;
- $('info').innerHTML=(won?'<b>Médaille : '+won[0]+'</b>':'<b>Course terminée</b>')+(old?'<br>'+(record0?'Nouveau record, '+(old-time).toFixed(2).replace('.',',')+' s de mieux':'À '+(time-old).toFixed(2).replace('.',',')+' s de ton record'):'')+'<br>'+game.exact+(game.exact>1?' parfaits':' parfait')+' sur '+game.moves+' figures · '+game.bolds+(game.bolds>1?' saltos risqués':' salto risqué')+' · '+game.surges+(game.surges>1?' élans':' élan')+(aim?'<br>Prochaine médaille : '+aim[0]+' en '+clock(aim[1]):'')+(record0?'<br>Ton fantôme courra avec toi.':'');
+ $('info').innerHTML=(won?'<b>Médaille : '+won[0]+'</b>':'<b>Course terminée</b>')+(old?'<br>'+(record0?'Nouveau record, '+(old-time).toFixed(2).replace('.',',')+' s de mieux':'À '+(time-old).toFixed(2).replace('.',',')+' s de ton record'):'')+'<br>'+game.exact+(game.exact>1?' parfaits':' parfait')+' sur '+game.moves+' figures'+(line?'':' · '+game.bolds+(game.bolds>1?' saltos risqués':' salto risqué'))+' · '+game.surges+(game.surges>1?' élans':' élan')+(aim?'<br>Prochaine médaille : '+aim[0]+' en '+clock(aim[1]):'')+(record0?'<br>Ton fantôme courra avec toi.':'');
  audio.finish(!!won);
 }
 if(innerWidth>620&&matchMedia('(pointer:fine)').matches&&!(navigator.maxTouchPoints>0))$('tip').textContent='Flèches pour courir · Souris pour regarder · Espace : FLOW · E : salto · F : élan · T : AUTO';
@@ -321,18 +321,15 @@ function aimSun(x,z,y=0){
  for(const axis of [sunX,sunY]){const d=at.dot(axis);at.addScaledVector(axis,Math.round(d/texel)*texel-d)}
  sun.position.copy(at).add(sunWay);
 }
-// What the coming obstacle offers, written above it; the choice turns gold.
-const says={deck:'Passerelle',down:'Descente'},spot=new T.Vector3();let told='';
+// What the coming obstacle offers, written above it; it turns gold once the gesture is made.
+const says={deck:'Passerelle',down:'Descente'},spot=new T.Vector3();let told='',half=0;
 function board(){
  const o=$('sign'),show=line&&next&&next.eta<2.2&&next.left>-.2&&!paused&&p.started;o.hidden=!show;if(!show)return;
- const k=game.order?.kind,rows=[];
- if(next.alt)rows.push(['↑',next.alt,k===moves.bold]);
- if(next.now)rows.push([next.ask==='low'?'↓':'●',next.now,next.ask==='low'?k===moves.low:k===moves.tap||k===moves.bold&&!next.alt]);
- if(next.under||p.low)rows.push(['↓','down',k===moves.low]);
- const html=rows.map(([a,n,on])=>'<p class="'+(on?'on':k?'off':'')+'"><i>'+a+'</i>'+(says[n]??figures[n][0])+'</p>').join('')+(game.order?.bad?'<p class="bad">Mauvais geste</p>':'');
- if(html!==told)o.innerHTML=told=html;
+ const k=game.order?.kind,bad=game.order?.bad,name=next.up?'deck':next.fancy&&next.alt&&!p.low?next.alt:next.now,low=next.ask==='low';
+ const html='<p class="'+(bad?'bad':k?'on':'')+'"><i>'+(low?'↓':'↑')+'</i>'+(says[name]??figures[name][0])+'</p>';
+ if(html!==told){o.innerHTML=told=html;half=o.offsetWidth/2+8}
  spot.set(next.x,next.floor+2.05,0).project(camera);
- o.style.transform='translate(-50%,-100%) translate('+((spot.x+1)/2*innerWidth).toFixed(1)+'px,'+((1-spot.y)/2*innerHeight).toFixed(1)+'px)';
+ o.style.transform='translate(-50%,-100%) translate('+clamp((spot.x+1)/2*innerWidth,half,innerWidth-half).toFixed(1)+'px,'+((1-spot.y)/2*innerHeight).toFixed(1)+'px)';
 }
 let climbCam=0,near=1,camX=-99,zoom=1,lead0=0,tall=0;const thickness=scene.fog?.density;
 // From the south: the runner on the left third, what comes next on the right.
@@ -340,9 +337,9 @@ function sideView(dt,targetY){
  const a=camera.aspect,wide=clamp((a-.55)/1.15),air=p.action&&['leap','drop','dropflip'].includes(p.action.type)?.07:0;
  zoom=lerp(zoom,1+(p.boost>0?.12:0)+air,exp(2.6,dt));
  const W=(13+wide*10.2)*zoom,D=W/a/2/Math.tan(17*Math.PI/180),jump=Math.abs(p.x-camX)>9;
- // Speed is followed slowly, so that only the runner feels the moves; height goes through two easings.
- lead0=lerp(lead0,p.v,exp(2.5,dt));tall=jump?targetY:lerp(tall,targetY,exp(6,dt));
- camX=jump?p.x:lerp(camX,p.x+lead0*.1,exp(10,dt));camY=jump?targetY:lerp(camY,tall,exp(6,dt));
+ // The camera has weight too: the runner pulls ahead in a surge and falls back in a stumble, then it catches up; height goes through two easings.
+ lead0=lerp(lead0,p.v,exp(1.5,dt));tall=jump?targetY:lerp(tall,targetY,exp(6,dt));
+ camX=jump?p.x:lerp(camX,p.x+lead0*.2,exp(5,dt));camY=jump?targetY:lerp(camY,tall,exp(6,dt));
  const x=camX+W*.235,y=camY+1.55+(1-wide)*1.2,shake=game.trip>0?.07*Math.sin(t*46)*game.trip:0;
  if(scene.fog)scene.fog.density=thickness*Math.min(1,15/D);
  camera.fov=34;camera.updateProjectionMatrix();camera.position.set(x-D*.15,y+D*.15+shake,D);camera.lookAt(x,y+shake,0);

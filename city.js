@@ -65,8 +65,8 @@ function meet(p,dx,ds,o,f,d){
 function edge(p,at,out,dx,ds,d,f){
  const from=supports.find(o=>inside(at(d-.12),at(d-.12,1),o)&&Math.abs(topAt(o,at(d-.12,1))-f)<.1)??objects[0];
  const base={a:d,end:d,axis:'x',b:from,trigger:.5};
- // Another roof within reach, or a wall to catch across the gap.
- if(!p.low)for(let L=d+.3;L<d+Math.min(p.boost>0?6.9:5,.62*p.v+.3);L+=.08){
+ // Another roof within reach (on the line, always for a tired runner too: nobody stays stuck at an edge), or a wall to catch across the gap.
+ if(!p.low)for(let L=d+.3;L<d+Math.min(p.boost>0?6.9:5,.62*(line?Math.max(6,p.v):p.v)+.3);L+=.08){
   if(out(L+.5))break;
   const o=solid(at(L),at(L,1),f+.72);
   if(o){
@@ -79,7 +79,7 @@ function edge(p,at,out,dx,ds,d,f){
  }
  // Otherwise go down, landing as far as this speed allows.
  // A surge carries further and allows falls that are refused otherwise.
- const surge=p.boost>0&&p.v>7,most=p.v<4.2?Math.max(1.1,.55*p.v-.3):surge?10.5:5.6;
+ const surge=p.boost>0&&p.v>7,most=p.v<4.2&&!line?Math.max(1.1,.55*p.v-.3):surge?10.5:5.6;
  // First look for a landing with room to run on, then for any landing.
  for(const room of [1.7,.35])for(let r=most;r>1;r-=.15){
   const x=at(d+r),s=at(d+r,1);if(out(d+r+room))continue;

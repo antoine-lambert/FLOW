@@ -34,6 +34,8 @@ export const lineObjects=[
  ...props.map(([x,s,kind,w,d,y])=>({x:along(x),s,w,d,y,kind,h:{wall:.98,rail:1.12,bench:.53,gate:2.52,pool:.12,garden:.78}[kind],look:kind})),
  ...posts.map(([x,s,w,d,y,h,look])=>({x:along(x),s,w,d,y,h,kind:'post',look}))
 ].map((o,id)=>({id,...o}));
+// Obstacles and edges where the figure is a somersault; everywhere else it is the plain one.
+export const saltos=[25,53,102,118,133,149,159.5,180.5,209,240,262,295,304].map(along);
 // Times are taken here; the last one is the finish.
 export const marks=[[58,0,3.9],[118,0,4.4],[173,0,2.4],[240,0,7.2],[319,0,7]].map(([x,s,y])=>[along(x),s,y]);
 export const lineTables=posts.filter(p=>p[6]==='terrasse').map(([x,s,,,y])=>[along(x),s,y,1]);

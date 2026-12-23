@@ -188,6 +188,7 @@ export function athlete(scene,gpu){
  const sprintHip=[.445,.164,-.386,-.51,-.24,.26,.88,1.31,1.54,1.48,1.22,.91];
  const sprintKnee=[-.9,-1.13,-1.01,-1.23,-1.96,-2.36,-2.29,-2.02,-1.72,-1.26,-.77,-.77];
  const sprintShoe=[0,-.76,-1.19,-1.42,-1.44,-1.26,-.81,-.55,-.31,-.18,.05,.11];
+ const sway={a:0,v:0,t:0,since:9};
  const smoothly=line&&gpu&&joiner([body,pelvis,chest,head,...limbs.flatMap(l=>[l.thigh,l.shin,l.foot,l.arm,l.elbow,l.hand])]);
  return function pose(p,t){
   const modern=p.modern;
@@ -429,6 +430,15 @@ export function athlete(scene,gpu){
    }
   }
   if(smoothly){
+   // Weight of the trunk: it leans into an acceleration, tips forward at the landing and swings back past upright.
+   const h=Math.max(0,Math.min(.05,t-sway.t));sway.t=t;
+   if(!A&&p.fall&&since<sway.since)sway.v-=Math.min(9,p.fall)*.3;sway.since=A?9:since;
+   for(let n=Math.ceil(h*240),i=0;i<n;i++){sway.v+=((A?0:-.42*(p.push||0))-sway.a)*150*h/n-sway.v*8.5*h/n;sway.a+=sway.v*h/n}
+   const loose=(A?1-ease(u/.15):1)*Math.max(-.24,Math.min(.14,sway.a));
+   if(Math.abs(loose)>1e-4){
+    chest.quaternion.premultiply(bendQ.setFromAxisAngle(side,loose));head.quaternion.premultiply(bendQ.setFromAxisAngle(side,-loose*.7));
+    for(const l of limbs)l.arm.quaternion.premultiply(bendQ.setFromAxisAngle(side,-loose*.8));
+   }
    if(type==='slide'){root.userData.base=base;root.updateMatrixWorld(true);for(const l of limbs){aboveGround(l.arm,l.elbow,.06);aboveGround(l.elbow,l.hand,.05)}}
    smoothly.join(t,x);
    const firm=A?1-ease(u/.15):p.since===undefined?1:ease(p.since/.14);

@@ -3,8 +3,8 @@
 import {spawn,travel} from './control.js';
 import {city,line,findObstacle,daring,clamp,wrap} from './arena.js';
 import {scan,above,roofed} from './city.js';
-import {marks} from './toits.js';
-export const version=line?3:2;
+import {marks,saltos} from './toits.js';
+export const version=line?4:2;
 // Checkpoints of the race: x, s, floor. The route between them is free.
 export const gates=line?marks:[[0,-7,2.4],[1,12,4.2],[-13,5,6.6],[-24.4,-5.8,11.4],[-22.8,6.6,6.6],[-22.4,17,4.2],[-16.4,26,0],[8.5,14,0],[8.5,-6,0],[15,4,4.8],[15.4,18.4,7],[1,11,4.2],[3.9,-1.4,4.8],[0,-23.6,0]];
 // Seconds between the ideal moment and the press.
@@ -26,12 +26,12 @@ function foresee(p,offers){
  const a=p.action,q=a?{...p,action:null,x:a.tx,s:a.ts,yaw:a.yaw,v:a.exit,floor:a.land??p.floor,up:false,low:false,bold:false}:p,wait=a?a.duration-a.t:0;
  if(q.v<2)return null;
  const dx=Math.sin(q.yaw),ds=Math.cos(q.yaw),hit=scan(q,dx,ds,15),up=offers&&above(q,15);
- const told=(h,o)=>{const left=h.a-h.trigger;return {left,eta:wait+left/q.v,x:q.x+left,floor:q.floor,...o}};
+ const told=(h,o)=>{const left=h.a-h.trigger,at=q.x+h.a;return {left,fancy:saltos.some(x=>Math.abs(x-(h.leap||h.down?at:h.b.x))<1.2),eta:wait+left/q.v,x:q.x+left,floor:q.floor,...o}};
  // A deck within reach is an offer: nothing is lost by running under it.
  if(up&&(!hit||up.a<hit.a+1)&&up.a-up.trigger>-.1)return told(up,{bold:true,up:true,ask:'up',alt:'deck'});
  if(!hit||hit.block)return null;
  const kind=hit.b.kind,low=kind==='gate'&&!hit.leap&&!hit.down,bold=daring(q,hit)&&!low&&!(!hit.leap&&!hit.down&&roofed(hit.b.x,q.s,q.floor));
- return told(hit,{bold,ask:low?'low':'tap',leap:!!hit.leap,now:hit.leap?'leap':hit.down?'down':plain[kind],
+ return told(hit,{bold,ask:low||hit.down?'low':'up',leap:!!hit.leap,now:hit.leap?'leap':hit.down?'down':plain[kind],
   alt:bold?hit.leap?'leapflip':hit.down?hit.b.id%2?'droptwist':'dropflip':risky[kind]:null,under:!!hit.leap&&!!scan({...q,low:true},dx,ds,15)?.down});
 }
 export function ahead(p,offers=true){
@@ -63,27 +63,30 @@ function judge(g,age,bold){
  if(bold&&next.bold){p.bold=true;return next.eta<=boldExact?'parfait':next.eta<=boldFair?'bien':'tot'}
  const early=next.eta+age;return early<=exact?'parfait':early<=fair?'bien':'tot';
 }
-// In the line a gesture is an order for the coming move. It can be given as soon as the move is in sight, and
-// changed until it starts; giving it, or touching again, right at the circle makes it perfect.
+// In the line each obstacle has its own figure: a swipe up goes over, a swipe down goes under or drops. It can be
+// given as soon as the move is in sight and changed until it starts; given, or repeated, right at the circle it is perfect.
 function command(g,kind,age,out){
  const p=g.p,a=p.action;
  // A gesture that does not suit the move under way is meant for the next one.
- if(a&&!a.judged&&a.t-age<=fair+.14&&(kind===press.low)===(a.type==='slide')){
+ if(a&&a.judged&&kind===press.tap&&a.t-age<=fair+.14){
+  // Touching again just after the take-off still belongs to that move.
+  if(a.t-age<=exact&&!g.fault&&!a.top){a.top=true;g.exact++;g.flow=Math.min(1,g.flow+.08);out.grade='parfait'}return;
+ }
+ if(a&&!a.judged&&a.t-age<=fair+.14&&(kind===press.tap||(kind===press.low?a.type==='slide'||a.b?.down:a.type!=='slide'))){
   const late=Math.abs(a.t-age),grade=late<=exact?'parfait':late<=fair?'bien':'tard';
   settle(g,grade,a.name??a.type);out.grade=grade;return;
  }
- const again=g.order&&kind===press.tap,what=again?g.order.kind:kind,next=a?null:ahead(p,what===press.bold);
- const close=next&&next.eta+(kind===press.tap?age:0)<=(what===press.tap||again?exact:boldExact)&&g.rest>.3;
- // A touch far from the circle, after a swipe, means a change of mind.
- g.order={kind:again&&next&&next.eta>.45?kind:what,grade:close?'parfait':'bien',bad:false};g.rest=0;out.order=true;
+ const what=kind===press.tap?g.order?.kind??press.bold:kind,again=g.order?.kind===what,next=a?null:ahead(p,what===press.bold);
+ const close=next&&next.eta+(kind===press.tap?age:0)<=(kind===press.tap?exact:boldExact)&&g.rest>.3;
+ g.order={kind:what,grade:close?'parfait':'bien',bad:false};g.rest=0;out.order=true;
 }
 function follow(g){
  const p=g.p,o=g.order,next=o&&ahead(p,o.kind===press.bold);
  if(!o){p.bold=p.up=p.low=false;return}
  if(!next)return;
- const low=o.kind===press.low,bold=o.kind===press.bold;
- o.bad=low?!(next.ask==='low'||next.under||next.now==='down'):next.ask==='low';
- p.low=low&&next.ask!=='low'&&(next.under||!!p.low&&next.now==='down');p.up=bold&&!!next.up;p.bold=bold&&next.bold&&!next.up;
+ const low=o.kind===press.low;
+ o.bad=low?!(next.ask==='low'||next.under||next.now==='down'):next.now==='slide';
+ p.low=low&&(next.under||!!p.low&&next.now==='down');p.up=!low&&!!next.up;p.bold=next.bold&&next.fancy&&!next.up&&!p.low&&!o.bad;
 }
 function settle(g,grade,type){
  g.p.action.judged=true;g.moves++;
@@ -91,14 +94,15 @@ function settle(g,grade,type){
  const again=g.recent.includes(type);g.recent=[type,...g.recent].slice(0,3);
  if(grade==='parfait'||grade==='bien'){
   const top=grade==='parfait';g.combo++;g.most=Math.max(g.most,g.combo);if(top)g.exact++;
-  g.flow=Math.min(1,g.flow+(bold?top?.32:.2:top?.12:.07)*(again?.6:1));g.kick=(top?1:.4)*(bold?.3:1);
- }else if(grade){g.combo=0;g.flow*=bold?.2:.45;g.fault=bold?2:1}
+  if(line){g.p.action.top=top;g.flow=Math.min(1,g.flow+(top?.2:.12)*(again?.75:1));g.kick=top?1:.4}
+  else g.flow=Math.min(1,g.flow+(bold?top?.32:.2:top?.12:.07)*(again?.6:1)),g.kick=(top?1:.4)*(bold?.3:1);
+ }else if(grade){g.combo=0;g.flow*=bold&&!line?.2:.45;g.fault=bold&&!line?2:1}
  else{g.combo=0;g.flow=Math.max(0,g.flow-(line?.12:.05));if(line)g.fault=1;else g.slack=true}
 }
 export function tick(g,dt,drive,dir,auto,pressed){
  const p=g.p,out={};
  const code=pressed&3,kind=code||(pressed?press.low:0),age=code?(pressed>>2)/100:0;
- if(kind===press.surge&&!auto&&g.flow>=surge.cost&&!(p.boost>0)){g.flow-=surge.cost;p.boost=surge.time;g.surges++;p.v=Math.min(p.v+1.3,10);out.surge=true}
+ if(kind===press.surge&&!auto&&g.flow>=surge.cost&&!(p.boost>0)){g.flow-=surge.cost;p.boost=surge.time;g.surges++;if(!line)p.v=Math.min(p.v+1.3,10);out.surge=true}
  else if(line){if(kind&&kind!==press.surge&&!auto)command(g,kind,age,out)}
  else if(kind&&kind!==press.surge&&!auto){
   const grade=judge(g,age,kind===press.bold);
@@ -107,7 +111,7 @@ export function tick(g,dt,drive,dir,auto,pressed){
  if(line){g.rest+=dt;if(!p.action)follow(g)}
  if(g.hold>0&&(g.hold-=dt)<=0){g.grade=null;p.bold=p.up=p.low=false}
  // Flow lifts the top speed; a stumble or a move without timing costs some of it.
- p.gain=auto?1:1+.07*g.flow+.09*g.kick+(p.boost>0?.27:0)-(g.trip>0?.6:0)-(g.drag>0&&g.race?.12:0);
+ p.gain=auto?1:1+.07*g.flow+.09*g.kick+(p.boost>0?.27:0)-(g.trip>0?line?.36:.6:0)-(g.drag>0&&g.race?.12:0);
  const e=travel(p,dt,drive,dir,auto);Object.assign(out,e);
  if(!auto){
   const a=p.action;
@@ -115,7 +119,7 @@ export function tick(g,dt,drive,dir,auto,pressed){
   else if(e.begin&&g.grade){settle(g,g.grade,e.begin);g.grade=null;g.hold=0}
   else if(a&&!a.judged&&a.t>fair+.14){settle(g,null,a.name??a.type);out.missed=line}
   if(e.end){
-   if(g.fault){g.trip=g.fault>1?.85:.5;p.boost=0;p.fall=Math.max(p.fall||0,8.6);p.since=p.since||0;out.trip=true}
+   if(g.fault){g.trip=line?.8:g.fault>1?.85:.5;p.boost=0;p.fall=Math.max(p.fall||0,8.6);p.since=p.since||0;out.trip=true}
    if(g.slack)g.drag=.6;g.fault=g.slack=false;
   }
   if(!a){if(p.boost>0)p.boost-=dt;g.kick*=Math.exp(-dt*1.1);g.trip-=dt;g.drag-=dt;g.flow=Math.max(0,g.flow-dt*(p.v<3?.2:.035))}
