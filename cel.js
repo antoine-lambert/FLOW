@@ -2,7 +2,8 @@ import * as T from './three.module.min.js';
 // Anime look: three flat light bands, blue-violet shade and coloured ink lines.
 // Ink is an inside-out copy of a shape, pushed out along its normals. It travels in the same
 // geometry as the shape, marked by a negative vertex colour, so it costs no extra draw call.
-const ramp=new T.DataTexture(new Uint8Array([0,0,0,0,118,255,255,255]),8,1,T.RedFormat);ramp.needsUpdate=true;
+const ramp=new T.DataTexture(Uint8Array.from({length:128},(_,i)=>i<65?0:i<80?118:255),128,1,T.RedFormat);
+ramp.minFilter=ramp.magFilter=T.LinearFilter;ramp.needsUpdate=true;
 const push=`float far=max(.6,-mvPosition.z);
  mvPosition.xyz+=normalize(normalMatrix*objectNormal)*length(objectNormal)*min(.0021*far,.004*pow(far,.62));
  gl_Position=projectionMatrix*mvPosition;`;
@@ -29,7 +30,7 @@ export function cel(options,{ground=false,rim=false}={}){
 // The shadow map must ignore the ink.
 export const celDepth=new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking});
 celDepth.onBeforeCompile=shader=>{
- shader.vertexShader='attribute vec3 color;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n if(color.r<0.)transformed=vec3(0.);');
+ shader.vertexShader='attribute vec3 color;\n'+shader.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\n if(color.r<0.)gl_Position=vec4(0.,0.,-9.,1.);');
 };
 // Ink around a mesh whose geometry changes every frame.
 export const contour=new T.MeshBasicMaterial({color:0x14122b,side:T.BackSide});

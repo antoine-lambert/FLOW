@@ -247,7 +247,7 @@ export function flightLimb(a,u,lead,tuck,values){
  case 'drop':
   h=mix(lead?1.1:.48,lead?1.92:1.72,tuck);
   n=mix(lead?-.95:-.76,-2.46,tuck);
-  b0=.33+1.07*pulse(u,.32,.47,.52,.623)-.75*smooth((u-.73)/.21);d=tuck*1.78;
+  b0=.33+1.07*pulse(u,.32,.47,.52,.623)-.75*smooth((u-.84)/.14);d=Math.max(tuck*1.78,1.1*pulse(u,.6,.75,.86,.97));
   f=mix(1.33,.25,tuck);break;
  }
  return {h,n,b0,d,f,o,shoe};
@@ -268,8 +268,10 @@ export function groundSolver(pelvis){
   if(alpha<.001)return;
   const roll=smooth((stance-half*.35)/(.064+.034*(1-gait)));
   const angle=-(.41+.34*gait)*roll;
-  const back=.192*(1-Math.cos(angle))-.12*Math.sin(angle);
-  const lift=.12*Math.cos(angle)-.192*Math.sin(angle);
+  // Push off the ball of the foot: the toes stay flat on the ground.
+  const back=.12*(1-Math.cos(angle))-.12*Math.sin(angle);
+  const lift=.12*Math.cos(angle)-.12*Math.sin(angle);
+  l.flex=Math.max(l.flex,-angle*alpha);
   to.set(pin.x+back*Math.sin(pin.yaw),(pin.y??p.floor)+lift+.003,-pin.s-back*Math.cos(pin.yaw));
   pole.set(k*.108,0,-1);
   sole.setFromAxisAngle(down,pin.yaw).multiply(local.setFromAxisAngle(hinge,angle));

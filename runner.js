@@ -1,17 +1,16 @@
 import {groundSolver,motion,flightLimb,spring,rise as leap} from './motion.js';
 import {inside} from './arena.js';
 import * as T from './three.module.min.js';
-import {mergeGeometries} from './merge.js';
-import {cel,celDepth,contour,inkOf} from './cel.js';
+import {cel} from './cel.js';
+import {makeBody} from './body.js';
 const PI=Math.PI,clamp=x=>Math.max(0,Math.min(x,1)),mix=(a,b,t)=>a+(b-a)*t,ease=x=>clamp(x)**2*(3-2*clamp(x));
 export function athlete(scene,gpu){
  const group=(parent,x=0,y=0,z=0)=>{const a=new T.Group();a.position.set(x,y,z);parent.add(a);return a};
- const cloth=gpu?0xf6efe2:0x20243a,dark=gpu?0x34509c:0x16192e,black=gpu?0x1c2142:0x0d1022,white=0xffebcc,skin=gpu?0x9c5641:0x854639,hair=gpu?0x2a2038:0x161223,accent=0xff5124;
+ const cloth=0x20243a,dark=0x16192e,black=0x0d1022,white=0xffebcc,skin=0x854639,hair=0x161223,accent=0xff5124;
  const mat=new Map();
  const tones=new T.DataTexture(new Uint8Array([0,5,45,103,170,235,255]),7,1,T.RedFormat);
  tones.needsUpdate=true;
  function toon(c,options){
-  if(!mat.has(c)&&gpu)mat.set(c,cel(options,{rim:true}));
   if(!mat.has(c)){
    const m=new T.MeshToonMaterial({gradientMap:tones,...options});
    m.onBeforeCompile=shader=>{
@@ -27,22 +26,25 @@ export function athlete(scene,gpu){
   }
   return mat.get(c);
  }
+ // These pieces serve the software renderer only: see body.js for the skinned body.
  function shape(o,geo,x,y,z,c){
+  if(gpu)return o;
   let obj=new T.Mesh(geo,toon(c,{color:c}));obj.position.set(x,y,z);o.add(obj);obj.castShadow=true;
   return obj;
  }
  function oval(o,x,y,z,w,h,d,c){
-  let a=shape(o,new T.SphereGeometry(1,14,10),x,y,z,c);a.scale.set(w/2,h/2,d/2);return a;
+  let a=shape(o,gpu||new T.SphereGeometry(1,14,10),x,y,z,c);if(gpu)return new T.Object3D();a.scale.set(w/2,h/2,d/2);return a;
  }
- function block(o,x,y,z,w,h,d,c){return shape(o,new T.BoxGeometry(w,h,d),x,y,z,c)}
+ function block(o,x,y,z,w,h,d,c){return gpu?new T.Object3D():shape(o,new T.BoxGeometry(w,h,d),x,y,z,c)}
  function taper(o,x,y,z,top,bottom,h,depth,c){
-  let a=shape(o,new T.CylinderGeometry(top/2,bottom/2,h,16),x,y,z,c);a.scale.z=depth;return a;
+  if(gpu)return;let a=shape(o,new T.CylinderGeometry(top/2,bottom/2,h,16),x,y,z,c);a.scale.z=depth;return a;
  }
  const root=group(scene),body=group(root),pelvis=group(body),chest=group(body,0,.048),head=group(chest,0,.562,-.029);
  // Each loop defines an anatomical cross section. Rings near the joint follow
  // an intermediate rotation so the elbow and knee stay connected in flexion.
  const updates=[];
  function surface(parent,loops,color,joint=null,pivot=0){
+  if(gpu)return new T.Object3D();
   const seg=16,points=loops.length*seg;
   const g=new T.BufferGeometry(),a=new T.BufferAttribute(new Float32Array(points*3),3),ids=[];
   g.setAttribute('position',a);
@@ -66,7 +68,7 @@ export function athlete(scene,gpu){
    a.needsUpdate=true;g.computeVertexNormals();
   }
   rebuild();if(joint){updates.push(rebuild);g.boundingSphere=new T.Sphere(new T.Vector3(0,-pivot,0),pivot+.6)}
-  const skinned=shape(parent,g,0,0,0,color);skinned.userData.bends=!!joint;return skinned;
+  return shape(parent,g,0,0,0,color);
  }
  // Continuous fitted shirt, loose hem and curved shoulder line.
  oval(pelvis,0,-.013,.018,.339,.244,.269,dark);
@@ -76,7 +78,7 @@ export function athlete(scene,gpu){
  for(let i of [-1,1]){
   oval(chest,i*.166,.297,.036,.034,.237,.104,dark).rotation.z=i*-.32;
   for(let j=0;j<2;j++){
-   let stripe=block(chest,i*.043,.32+j*.039,.139-.004*j,.094,.016,.01,j?gpu?dark:white:accent);
+   let stripe=block(chest,i*.043,.32+j*.039,.139-.004*j,.094,.016,.01,j?white:accent);
    stripe.rotation.z=-i*.44;stripe.rotation.y=i*.22;
   }
  }
@@ -118,26 +120,10 @@ export function athlete(scene,gpu){
   taper(elbow,0,-.266,0,.081,.074,.049,1.07,black);
   oval(hand,0,-.045,0,.079,.146,.094,skin);
   oval(hand,-side*.032,-.037,-.031,.034,.079,.047,skin).rotation.x=.38;
-  limbs.push({side,thigh,shin,foot,arm,elbow,hand});
+  limbs.push({side,thigh,shin,foot,arm,elbow,hand,socket:arm.position.clone(),shrug:new T.Vector3(),flex:0,grip:0});
  }
- // Draw the rigid pieces of each bone in one call. The software renderer keeps them apart.
- if(gpu){
-  const bones=[];root.traverse(o=>o.isGroup&&bones.push(o));
-  for(const bone of bones){
-   const rigid=bone.children.filter(o=>o.isMesh&&!o.userData.bends);if(rigid.length<2)continue;
-   const parts=rigid.flatMap(o=>{
-    o.updateMatrix();const g=o.geometry.clone().applyMatrix4(o.matrix),n=g.attributes.position.count,tint=new Float32Array(n*3);
-    for(let i=0;i<n;i++)o.material.color.toArray(tint,i*3);
-    g.setAttribute('color',new T.BufferAttribute(tint,3));bone.remove(o);
-    // No ink around the eyes, the nose or the stripes.
-    g.computeBoundingBox();const size=g.boundingBox.getSize(new T.Vector3());
-    return Math.max(size.x,size.y,size.z)>.075&&Math.min(size.x,size.y,size.z)>.035?[g,inkOf(g)]:[g];
-   });
-   const whole=new T.Mesh(mergeGeometries(parts),toon('tinted',{vertexColors:true}));whole.castShadow=true;whole.customDepthMaterial=celDepth;bone.add(whole);
-  }
-  const bent=[];root.traverse(o=>o.isMesh&&!o.geometry.attributes.color&&bent.push(o));
-  for(const o of bent){const ink=new T.Mesh(o.geometry,contour);o.add(ink)}
- }
+ const dress=gpu&&makeBody(scene,{root,body,pelvis,chest,head,limbs},cel({vertexColors:true},{rim:true}),
+  {cloth:0xf8f2e6,denim:0x34509c,shoe:0x1f2548,white:0xfff3dc,flesh:0x9c5641,lip:0x8a4238,curls:0x2a2038,accent});
  const shadowTex=document.createElement('canvas');shadowTex.width=shadowTex.height=64;
  let ctx=shadowTex.getContext('2d'),g=ctx.createRadialGradient(32,32,1,32,32,32);g.addColorStop(0,'#1c1425a7');g.addColorStop(1,'#19132700');ctx.fillStyle=g;ctx.fillRect(0,0,64,64);
  const shadow=new T.Mesh(new T.PlaneGeometry(1.13,.77),new T.MeshBasicMaterial({map:new T.CanvasTexture(shadowTex),transparent:true,depthWrite:false}));scene.add(shadow);shadow.rotation.x=-PI/2;
@@ -163,7 +149,9 @@ export function athlete(scene,gpu){
   lowerDir.applyQuaternion(inv);rot.setFromUnitVectors(down,lowerDir);
   l.elbow.quaternion.slerp(rot,w);l.hand.rotation.x*=1-w;
  }
- const sample=new T.Vector3();
+ const sample=new T.Vector3(),low=new T.Quaternion(),shift=new T.Vector3();
+ // Tip of the shoe, with the toes bent up by l.flex.
+ const tip=l=>support(l.foot,0,-.116+.072*Math.sin(l.flex),-.12-.072*Math.cos(l.flex));
  function support(object,x,y,z){return sample.set(x,y,z).applyMatrix4(object.matrixWorld).y}
  const bump=(u,a,b,c,d)=>ease((u-a)/(b-a))*ease((d-u)/(d-c));
  const cycle=(keys,t)=>{
@@ -267,6 +255,13 @@ export function athlete(scene,gpu){
   chest.rotation.set(lean+.013*breath*rest+.021*stride*Math.cos(phase*2+.46),
    (.115+.071*sprint)*wave*stride-.104*rest-.14*p.turn*freedom,
    .044*wave*stride+.033*rest);
+  if(modern){
+   // Bend at mid-back: the hips carry the lower spine, the ribs turn above it.
+   low.copy(pelvis.quaternion).slerp(chest.quaternion,.55);
+   chest.position.set(0,.17,0).applyQuaternion(low).sub(shift.set(0,.17,0).applyQuaternion(chest.quaternion));
+   // The roll already has its own contact path along the back.
+   chest.position.multiplyScalar(1-bump(roll,0,.15,.75,1));chest.position.y+=.048;
+  }else chest.position.set(0,.048,0);
   head.rotation.set(gaze-.012*breath*rest,-chest.rotation.y*.87-.18*p.turn+.065*settle*rest,-.68*chest.rotation.z+.11*p.turn);
   for(const l of limbs){
    const {side:k,arm,elbow,hand,thigh,shin,foot}=l,lead=k===dir;
@@ -284,7 +279,7 @@ export function athlete(scene,gpu){
     hip=mix(hip,bend-Math.atan2(dx,dy),lock);
     knee=mix(knee,-2*bend,lock);ankle=mix(ankle,0,lock);
    }
-   hip=mix(k>0?.063:.39,hip,run);knee=mix(k>0?-.275:-.46,knee,run);ankle*=run;
+   hip=mix(modern?k>0?.03:.17:k>0?.063:.39,hip,run);knee=mix(modern?k>0?-.11:-.27:k>0?-.275:-.46,knee,run);ankle*=run;
    let upper=mix(-.11-.08*k+.023*settle*k,-.106-.11*gait+(.42+.56*sprint)*r,run)-anticipate*.72-load*(p.fall?-.2:.49);
    let lower=mix(.32+.074*k,.42+.96*gait+(.12+.26*gait)*r,run);
    let spread=.117+.045*run+.06*Math.max(0,-r)*run+compression+.12*Math.abs(p.turn),legOut=.092-.06*run;
@@ -333,6 +328,7 @@ export function athlete(scene,gpu){
     if(modern)h=Math.min(h,PI+lean-.48);
     hip=mix(hip,h,w);knee=mix(knee,n,w);upper=mix(upper,b0,w);lower=mix(lower,d,w);spread=mix(spread,f,w);legOut=mix(legOut,o,w);ankle=mix(ankle,shoe,w);
    }
+   l.flex=0;l.grip=0;
    thigh.rotation.set(hip,-k*.071*rest,k*legOut);shin.rotation.x=knee;foot.rotation.x=ankle-hip-knee;
    if(modern&&(!A||u<.1||u>.9))solveFoot(l,p,stance,gait,run,A?ease(1-Math.min(u,1-u)*12):1);
    if(type==='tictac'&&lead){
@@ -344,13 +340,18 @@ export function athlete(scene,gpu){
    }
    if(modern&&type==='climb'&&k===A.recover.side)solveFoot(l,p,.012,1,1,bump(u,.64,.73,.87,.95),A.recover);
    arm.rotation.set(upper,k*(.06+.115*r)*stride,k*spread);elbow.rotation.set(lower,k*.19*stride,0);hand.rotation.x=-.12-.07*r*stride;
+   // The shoulder rises and slides with the arm instead of staying nailed to the ribs.
+   const reachUp=ease((upper-.7)/1.9),swing=Math.sin(Math.max(-1.2,Math.min(1.5,upper)))*(1-reachUp);
+   l.shrug.set(-k*.03*reachUp,.05*reachUp+.012*Math.abs(swing),-.04*swing);
+   arm.position.copy(l.socket);if(modern)arm.position.add(l.shrug);else l.shrug.set(0,0,0);
    // In a wheel the hands land one after the other, along the way.
    if(type==='wheel')grip=bump(u+k*dir*.045,.2,.34,.4,.56);
+   // Hands come down onto the obstacle from above.
    if(grip&&(!['rail','speed','lazy','step'].includes(type)||!lead)){
     const lateral=type==='wheel'?0:['rail','speed','lazy'].includes(type)?.45:.255;
     if(type==='wheel')handS=b.s-k*dir*.2;
     const o=A.target,tx=A.x+A.dx*handS+k*lateral*A.ds,ts=A.s+A.ds*handS-k*lateral*A.dx;
-    plant(l,Math.max(o.x-o.w*.5+.032,Math.min(o.x+o.w*.5-.032,tx)),handY,Math.max(o.s-o.d*.5+.032,Math.min(o.s+o.d*.5-.032,ts)),grip,type==='wheel');
+    plant(l,Math.max(o.x-o.w*.5+.032,Math.min(o.x+o.w*.5-.032,tx)),handY+(modern?.3*(1-grip):0),Math.max(o.s-o.d*.5+.032,Math.min(o.s+o.d*.5-.032,ts)),grip,type==='wheel');l.grip=grip;
    }
   }
   const ledge=modern&&(type==='climb'&&u>.5||A?.down&&u<.3);
@@ -359,7 +360,7 @@ export function athlete(scene,gpu){
    for(const l of limbs){
     let depth=0;
     for(const z of [-.192,.065]){
-     const low=support(l.foot,0,-.116,z);
+     const low=z<0?tip(l):support(l.foot,0,-.116,z);
      // A foot still over the platform rests on it, wherever the hips are.
      const ground=ledge?inside(sample.x,-sample.z,A.target,A.down?.12:0)?type==='climb'?b.y+b.h:b.y:0:base;
      depth=Math.max(depth,ground+.003-low);
@@ -373,7 +374,7 @@ export function athlete(scene,gpu){
    root.updateMatrixWorld(true);
    let minimum=y;
    for(const l of limbs){
-    minimum=Math.min(minimum,support(l.foot,0,-.116,-.192),support(l.foot,0,-.116,.065),support(l.hand,0,-.104,0)-.022,support(l.elbow,0,0,0)-.065);
+    minimum=Math.min(minimum,tip(l),support(l.foot,0,-.116,.065),support(l.hand,0,-.104,0)-.022,support(l.elbow,0,0,0)-(modern?.043:.065));
    }
    if(modern&&type==='drop'&&u>.44){
     // Roll the support point over the far shoulder, torso, then hips.
@@ -385,6 +386,7 @@ export function athlete(scene,gpu){
    const lift=Math.max(0,base+.003-minimum);
    root.position.y+=lift;y+=lift;
   }
+  if(dress)dress(t,{modern,run,tuck,air:w,type,yaw:p.yaw});
   shadow.position.set(x,base+.029,-s);shadow.visible=true;
   shadow.material.opacity=clamp(1.9-y+base)*.74;
   return y;
