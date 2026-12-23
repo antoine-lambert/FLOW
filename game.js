@@ -5,6 +5,7 @@ import {objects,wrap} from './arena.js';
 import {spawn,travel} from './control.js';
 import {figures,notebook} from './book.js';
 import {athlete} from './runner.js';
+import {haze} from './cel.js';
 const $=id=>document.getElementById(id);
 const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(x,b)),lerp=(x,y,k)=>x+(y-x)*k,exp=(a,dt)=>1-Math.exp(-a*dt),ease=x=>clamp(x)**2*(3-2*clamp(x));
 const scene=new T.Scene(),camera=new T.PerspectiveCamera(57,1,.085,465);
@@ -12,12 +13,12 @@ let renderer;
 const gl=$('view').getContext('webgl2',{antialias:true,powerPreference:'high-performance'});
 renderer=gl?new T.WebGLRenderer({canvas:$('view'),context:gl,antialias:true}):software($('view'));
 renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFShadowMap;
-scene.fog=new T.FogExp2(0xffae88,.014);
-const ambient=new T.HemisphereLight(0xffe6ea,0xb7b7f4,1.48);scene.add(ambient);
-const sun=new T.DirectionalLight(0xffc183,3.54);
+scene.fog=gl?new T.FogExp2(haze,.0085):new T.FogExp2(0xffae88,.014);
+const ambient=gl?new T.HemisphereLight(0xbcc4ff,0x9d95ec,1.62):new T.HemisphereLight(0xffe6ea,0xb7b7f4,1.48);scene.add(ambient);
+const sun=gl?new T.DirectionalLight(0xffedd0,2.3):new T.DirectionalLight(0xffc183,3.54),sunWay=gl?new T.Vector3(13,20,-19):new T.Vector3(12,14,-23);
 sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);Object.assign(sun.shadow.camera,{left:-19,right:19,bottom:-19,top:19,near:.1,far:90});sun.shadow.normalBias=.026;sun.shadow.bias=-.00019;
 scene.add(sun,sun.target);
-const environment=makeWorld(scene,!!gl),pose=athlete(scene,!!gl);
+const environment=makeWorld(scene,!!gl,sunWay),pose=athlete(scene,!!gl);
 let density=1.6;
 function size(){
  const w=innerWidth,h=innerHeight;camera.aspect=w/h;
@@ -166,7 +167,7 @@ function step(dt){
  if(!look&&!waitLook&&!auto&&!drive&&p.v>1.3)heading+=wrap(p.yaw-heading)*exp(3.2,dt);
 }
 // Move the shadow map by whole texels, otherwise every shadow edge shimmers while running.
-const sunWay=new T.Vector3(12,14,-23),sunX=new T.Vector3(0,1,0).cross(sunWay).normalize(),sunY=sunWay.clone().cross(sunX).normalize(),texel=38/1024;
+const sunX=new T.Vector3(0,1,0).cross(sunWay).normalize(),sunY=sunWay.clone().cross(sunX).normalize(),texel=38/1024;
 let hudTurn=false;
 function aimSun(x,z){
  const at=sun.target.position.set(x,0,z);

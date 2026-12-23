@@ -110,6 +110,8 @@ export const fallSpeed=a=>['soft','dropflip'].includes(a.type)?(2*(a.b.h-.06)+ho
 const rollPath=[[-.1,1.45],[0,.93],[.05,.75],[.11,.635],[.18,.585],[.26,.597],[.36,.575],[.46,.543],[.54,.4],[.6,.27],[.66,.185],[.71,.185],[.77,.25],[.87,.41],[1,.58]];
 // The runner leaves the roll still crouched and finishes rising in stride.
 export const rollExit=.2;
+// Share of the drop spent falling, before the shoulder roll.
+const tumble=.54;
 const turnOver=[[0,0],[.1,.05],[.25,.2],[.45,.43],[.65,.66],[.82,.87],[.94,.98],[1,1]];
 // Standing jumps used to leave the ground at full speed within one tick.
 export const spring=u=>4*u*(1-u)-(u<.28?4*u*(1-u/.28)**2:0);
@@ -173,8 +175,8 @@ export function motion(a,u,neutral,pose){
   lean+=.16*air;
  }else if(type==='drop'){
   // Shoulder roll with an explicit low contact and recovery through one leg.
-  const fall=sat(u/.5),hop=.45;
-  roll=sat((u-.5)/.5);tuck=pulse(roll,0,.175,.633,.96);
+  const fall=sat(u/tumble),hop=.3;
+  roll=sat((u-tumble)/(1-tumble));tuck=pulse(roll,0,.175,.633,.96);
   const path=roll?b.y-b.h+track(rollPath,roll):b.y+.87+hop*fall-(b.h-.06+hop)*fall*fall;
   y=mix(neutral-(roll?b.h+rollExit:0),path,smooth(u/.12)*(1-smooth((roll-.74)/.26)));
   spin=-turn*track(turnOver,roll);

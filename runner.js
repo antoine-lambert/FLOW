@@ -2,14 +2,16 @@ import {groundSolver,motion,flightLimb,spring,rise as leap} from './motion.js';
 import {inside} from './arena.js';
 import * as T from './three.module.min.js';
 import {mergeGeometries} from './merge.js';
+import {cel,celDepth,contour,inkOf} from './cel.js';
 const PI=Math.PI,clamp=x=>Math.max(0,Math.min(x,1)),mix=(a,b,t)=>a+(b-a)*t,ease=x=>clamp(x)**2*(3-2*clamp(x));
 export function athlete(scene,gpu){
  const group=(parent,x=0,y=0,z=0)=>{const a=new T.Group();a.position.set(x,y,z);parent.add(a);return a};
- const cloth=0x20243a,dark=0x16192e,black=0x0d1022,white=0xffebcc,skin=0x854639,hair=0x161223,accent=0xff5124;
+ const cloth=gpu?0xf6efe2:0x20243a,dark=gpu?0x34509c:0x16192e,black=gpu?0x1c2142:0x0d1022,white=0xffebcc,skin=gpu?0x9c5641:0x854639,hair=gpu?0x2a2038:0x161223,accent=0xff5124;
  const mat=new Map();
  const tones=new T.DataTexture(new Uint8Array([0,5,45,103,170,235,255]),7,1,T.RedFormat);
  tones.needsUpdate=true;
  function toon(c,options){
+  if(!mat.has(c)&&gpu)mat.set(c,cel(options,{rim:true}));
   if(!mat.has(c)){
    const m=new T.MeshToonMaterial({gradientMap:tones,...options});
    m.onBeforeCompile=shader=>{
@@ -74,7 +76,7 @@ export function athlete(scene,gpu){
  for(let i of [-1,1]){
   oval(chest,i*.166,.297,.036,.034,.237,.104,dark).rotation.z=i*-.32;
   for(let j=0;j<2;j++){
-   let stripe=block(chest,i*.043,.32+j*.039,.139-.004*j,.094,.016,.01,j?white:accent);
+   let stripe=block(chest,i*.043,.32+j*.039,.139-.004*j,.094,.016,.01,j?gpu?dark:white:accent);
    stripe.rotation.z=-i*.44;stripe.rotation.y=i*.22;
   }
  }
@@ -123,13 +125,18 @@ export function athlete(scene,gpu){
   const bones=[];root.traverse(o=>o.isGroup&&bones.push(o));
   for(const bone of bones){
    const rigid=bone.children.filter(o=>o.isMesh&&!o.userData.bends);if(rigid.length<2)continue;
-   const parts=rigid.map(o=>{
+   const parts=rigid.flatMap(o=>{
     o.updateMatrix();const g=o.geometry.clone().applyMatrix4(o.matrix),n=g.attributes.position.count,tint=new Float32Array(n*3);
     for(let i=0;i<n;i++)o.material.color.toArray(tint,i*3);
-    g.setAttribute('color',new T.BufferAttribute(tint,3));bone.remove(o);return g;
+    g.setAttribute('color',new T.BufferAttribute(tint,3));bone.remove(o);
+    // No ink around the eyes, the nose or the stripes.
+    g.computeBoundingBox();const size=g.boundingBox.getSize(new T.Vector3());
+    return Math.max(size.x,size.y,size.z)>.075&&Math.min(size.x,size.y,size.z)>.035?[g,inkOf(g)]:[g];
    });
-   const whole=new T.Mesh(mergeGeometries(parts),toon('tinted',{vertexColors:true}));whole.castShadow=true;bone.add(whole);
+   const whole=new T.Mesh(mergeGeometries(parts),toon('tinted',{vertexColors:true}));whole.castShadow=true;whole.customDepthMaterial=celDepth;bone.add(whole);
   }
+  const bent=[];root.traverse(o=>o.isMesh&&!o.geometry.attributes.color&&bent.push(o));
+  for(const o of bent){const ink=new T.Mesh(o.geometry,contour);o.add(ink)}
  }
  const shadowTex=document.createElement('canvas');shadowTex.width=shadowTex.height=64;
  let ctx=shadowTex.getContext('2d'),g=ctx.createRadialGradient(32,32,1,32,32,32);g.addColorStop(0,'#1c1425a7');g.addColorStop(1,'#19132700');ctx.fillStyle=g;ctx.fillRect(0,0,64,64);
@@ -332,8 +339,8 @@ export function athlete(scene,gpu){
     const W=A.wall,at=W.step,n=-W.n;
     wallFoot(l,W.onX?W.face:at,b.y+.92,W.onX?at:W.face,W.onX?n:0,W.onX?0:n,A,bump(u,.14,.3,.44,.55));
    }
-   if(modern&&type==='drop'&&k===A.recover.side&&u>.813){
-    solveFoot(l,p,.012,1,1,bump(u,.813,.867,.936,.985),A.recover);
+   if(modern&&type==='drop'&&k===A.recover.side&&u>.828){
+    solveFoot(l,p,.012,1,1,bump(u,.828,.878,.941,.986),A.recover);
    }
    if(modern&&type==='climb'&&k===A.recover.side)solveFoot(l,p,.012,1,1,bump(u,.64,.73,.87,.95),A.recover);
    arm.rotation.set(upper,k*(.06+.115*r)*stride,k*spread);elbow.rotation.set(lower,k*.19*stride,0);hand.rotation.x=-.12-.07*r*stride;

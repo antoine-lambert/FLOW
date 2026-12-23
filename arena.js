@@ -81,14 +81,15 @@ export function plan(p,hit){
   const end=wall.start+wall.t*3.9,off=wall.face-wall.n*1.15;
   tx=wall.onX?off:end;ts=wall.onX?end:off;duration=.56;
  }else if(hit.drop){
-  let reach=type==='soft'?Math.max(1,.55*p.v-.3):p.modern?5:4.75;
+  let reach=type==='soft'?Math.max(1,.55*p.v-.3):p.modern?type==='drop'?5.8:5:4.75;
   for(const other of objects){
    if(other===b)continue;
    const o=ray(X,S,dx,ds,other,.38);
-   if(o&&o.a>0)reach=Math.min(reach,o.a-point-.48);
+   // Leave room to absorb the landing before the next obstacle, when the gap allows it.
+   if(o&&o.a>0)reach=Math.min(reach,o.a-point-.48,p.modern?Math.max(1.8,o.a-point-.95):9);
   }
   tx=clamp(X+dx*(point+reach),-limit,limit);ts=clamp(S+ds*(point+reach),-limit,limit);
-  duration={soft:.72,dropflip:.92}[type]??(p.modern?1.04:.93);
+  duration={soft:.72,dropflip:.92}[type]??(p.modern?1.14:.93);
  }else{
   const side=cross?Math.sign(ds||1):Math.sign(dx||1);
   const width=cross?b.d:b.w;
@@ -142,7 +143,7 @@ export function advance(p,dt){
   }else if(u<.63)dist=hold+(reach-hold)*((u-.36)/.27)**2;
   else dist=reach+(a.length-reach)*((u-.63)/.37)**1.55;
  }else{
-  const cap=a.length*(a.modern?1.8:1.4),v0=Math.min(cap,a.entry*a.duration),v1=Math.min(cap,a.exit*a.duration);
+  const cap=a.length*(a.modern?a.type==='drop'?2:1.8:1.4),v0=Math.min(cap,a.entry*a.duration),v1=Math.min(cap,a.exit*a.duration);
   dist=k*a.length+u*(1-u)*((1-u)*v0-u*v1);
  }
  p.yaw=a.from+wrap(a.yaw-a.from)*Math.min(1,u*4);

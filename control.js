@@ -7,13 +7,13 @@ export function travel(p,dt,drive,angle,auto){
  const oldX=p.x,oldS=p.s,oldYaw=p.yaw,oldV=p.v;
  p.land=Math.max(0,p.land-dt*4.8);
  if(p.fall)p.since+=dt;
- if(p.crouch)p.crouch*=Math.exp(-14*dt);
+ if(p.crouch){p.up+=dt;p.crouch=rollExit*(1+22*p.up)*Math.exp(-22*p.up)}
  let begin,end,approach,over=0;
  if(p.action){
   const a=p.action;
   if(advance(p,dt)>=1){
    over=a.exit*(a.t-a.duration);p.fall=p.modern?fallSpeed(a):0;p.since=a.t-a.duration;
-   p.crouch=p.modern&&a.type==='drop'?rollExit:0;
+   p.crouch=p.modern&&a.type==='drop'?rollExit:0;p.up=0;
    if(p.modern){p.phase=a.phase1;p.pins=a.arrival;p.impact=Math.min(1,.38+a.pace*.4+(['flip','sideflip','twist','gainer','dropflip'].includes(a.type)?.22:a.type==='climb'?-.45:0))}
    p.land=['drop','slide'].includes(a.type)?0:1;end=a.type;
   }
@@ -34,11 +34,14 @@ export function travel(p,dt,drive,angle,auto){
   const hit=findObstacle(p,dx,ds);
   const go=hit&&p.v>.12&&(drive>.01||p.v>2.05);
   approach=go?hit:null;
-  const want=go?clamp(1-(hit.a-hit.trigger)/Math.max(.5,p.v*.24),0,1):0;
+  // Legs still taking a landing are already bent: no extra crouch, and no jump over a pool before they have.
+  const taking=p.modern&&p.fall&&p.since<.12;
+  const want=go&&!taking?clamp(1-(hit.a-hit.trigger)/Math.max(.5,p.v*.24),0,1):0;
+  const bent=p.prepare;
   p.prepare+=(want-p.prepare)*ease(dt*26);
-  if(go&&hit.a<=hit.trigger){
+  if(go&&hit.a<=hit.trigger&&!(taking&&p.since<.085&&hit.b.kind==='pool'&&hit.a>.35)){
    p.action=plan(p,hit);
-   p.action.prep=p.prepare;
+   p.action.prep=p.modern?bent:p.prepare;
    p.action.phase0=p.phase;
    const expected=p.phase+2*Math.PI*p.action.length/p.stride;
    p.action.phase1=Math.max(p.phase+1.5,Math.round((expected+.36)/Math.PI)*Math.PI-.36);

@@ -1,12 +1,15 @@
 import * as T from './three.module.min.js';
 import {mergeGeometries} from './merge.js';
 import {objects,ray,inside} from './arena.js';
+import {cel,celDepth,celSky,inkOf,slabs} from './cel.js';
 let seed=72931;
 const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296),pick=a=>a[Math.floor(rand()*a.length)];
-export function makeWorld(scene,gpu=true){
+export function makeWorld(scene,gpu=true,sunWay){
  const v=new T.Vector3(),q=new T.Quaternion(),m=new T.Matrix4(),scale=new T.Vector3(),e=new T.Euler();
  const cube=new T.BoxGeometry(),cyl=new T.CylinderGeometry(.5,.5,1,10),ball=new T.DodecahedronGeometry(.5,0);
- const colors=new Map(),normal=new T.MeshLambertMaterial({vertexColors:true}),chalk=0xfff3d9,navy=0x283757,orange=0xff5425;
+ const colors=new Map(),normal=gpu?cel({vertexColors:true},{ground:true}):new T.MeshLambertMaterial({vertexColors:true}),chalk=0xfff3d9,navy=0x283757,orange=0xff5425;
+ // Smallest shape worth an ink line: [thinnest, middle, longest side].
+ const line=[.05,.08,.5];let drawn=line;
  let parts=[],group,hide=[],trees=[],birds=[];
  function add(shape,x,y,s,w,h,d,c,rz=0,rx=0,ry=0){
   q.setFromEuler(e.set(rx,ry,rz));m.compose(v.set(x,y,-s),q,scale.set(w,h,d));
@@ -14,13 +17,25 @@ export function makeWorld(scene,gpu=true){
   if(!colors.has(c))colors.set(c,new T.Color(c));const col=colors.get(c);
   for(let i=0;i<n;i++)col.toArray(cs,3*i);
   g.setAttribute('color',new T.BufferAttribute(cs,3));parts.push(g);
+  const [thin,middle,long]=[w,h,d].sort((a,b)=>a-b);
+  if(gpu&&drawn&&(shape===cube||shape===cyl||shape===ball)&&thin>=drawn[0]&&middle>=drawn[1]&&long>=drawn[2]){
+   // Corners share one direction, so that the line stays closed around hard edges.
+   const at=shape.attributes.position;
+   parts.push(inkOf(g,(i,o)=>{
+    o.set(at.getX(i),at.getY(i),at.getZ(i));
+    if(shape===cube)o.set(Math.sign(o.x),Math.sign(o.y),Math.sign(o.z));
+    else if(shape===cyl){const y=Math.sign(o.y);o.y=0;o.normalize();o.y=y}
+    else o.set(o.x/w,o.y/h,o.z/d).normalize();
+    o.applyQuaternion(q);
+   }));
+  }
  }
  function box(...a){add(cube,...a)}
  function pole(...a){add(cyl,...a)}
  function orb(...a){add(ball,...a)}
  function flush(cast=true,receive=true,material=normal){
   if(!parts.length)return;
-  const g=mergeGeometries(parts);group=new T.Mesh(g,material);group.castShadow=cast;group.receiveShadow=receive;scene.add(group);parts=[];return group;
+  const g=mergeGeometries(parts);group=new T.Mesh(g,material);group.castShadow=cast;group.receiveShadow=receive;if(gpu&&cast)group.customDepthMaterial=celDepth;scene.add(group);parts=[];return group;
  }
  function texture(paint,w=256,h=256){
   const c=document.createElement('canvas');c.width=w;c.height=h;paint(c.getContext('2d'),w,h);
@@ -33,15 +48,15 @@ export function makeWorld(scene,gpu=true){
   ctx.fillStyle='#fff4dd60';ctx.fillRect(1,1,w,1);ctx.fillRect(1,1,1,h);
  });
  const terra=0xcd6344,sea=0x286070,violet=0x493f60,cement=0xc4bfba;
- const surface=concrete.clone();surface.repeat.set(30,30);
- const floor=new T.Mesh(new T.PlaneGeometry(60,60),new T.MeshLambertMaterial({map:surface}));
+ const surface=gpu?texture((ctx,w)=>slabs(ctx,w,rand),1024,1024):concrete.clone();surface.repeat.set(gpu?7.5:30,gpu?7.5:30);
+ const floor=new T.Mesh(new T.PlaneGeometry(60,60),gpu?cel({map:surface}):new T.MeshLambertMaterial({map:surface}));
  floor.rotation.x=-Math.PI/2;floor.receiveShadow=true;scene.add(floor);
  box(0,-7.11,0,60,14.2,60,terra);
  // Promenade, perimeter rail and tile joints.
  flush();
  for(let axis=0;axis<2;axis++){
   const tile=(x,y,s,w,h,d,c)=>axis?box(s,y,x,d,h,w,c):box(x,y,s,w,h,d,c);
-  for(let i=-28;i<=28;i+=2)tile(i,.003,0,.026,.004,59,0xcc997c);
+  if(!gpu)for(let i=-28;i<=28;i+=2)tile(i,.003,0,.026,.004,59,0xcc997c);
   for(let k of [-1,1]){
    tile(k*29.66,.25,0,.58,.52,60,cement);
    tile(k*29.66,.51,0,.68,.09,60,chalk);
@@ -68,7 +83,7 @@ export function makeWorld(scene,gpu=true){
   for(let i=0;i<4;i++)box(k*(2.45+i*.21),.014,-21.42,.09,.015,1.15-i*.18,chalk,0,0,k*.46);
  }
  // Contact shading and little insets around the modular paving.
- for(let i=0;i<420;i++){
+ for(let i=0;i<(gpu?0:420);i++){
   const x=rand()*58-29,s=rand()*58-29;
   box(x,.004,s,.02+rand()*.16,.004,.014+rand()*.025,i%2?0xd4a991:0xffe6c6,0,0,rand()*3);
  }
@@ -183,10 +198,10 @@ export function makeWorld(scene,gpu=true){
     if(j>2&&j<11){const o=39+2*(j-3);faces.push(a,a+1,o,a,o+1,a+2)}
    }
    g.setAttribute('position',new T.Float32BufferAttribute([...rows,...leaves],3));g.setIndex(faces);g.computeVertexNormals();
-   const color=[0x243b51,0x234f54,0x435957,0x35565c][k%4];
+   const color=(gpu?[0x2f8a55,0x3f9d50,0x58ab4e,0x2a7c58]:[0x243b51,0x234f54,0x435957,0x35565c])[k%4];
    add(g,x+sway,y+r,s,1,1,1,color,0,0,ang);
    g.setIndex([...faces].reverse());g.computeVertexNormals();
-   add(g,x+sway,y+r,s,1,1,1,0x253550,0,0,ang);
+   add(g,x+sway,y+r,s,1,1,1,gpu?0x1f6350:0x253550,0,0,ang);
   }
  }
  function building(x,s,w,d,h,detail=true){
@@ -251,6 +266,7 @@ export function makeWorld(scene,gpu=true){
    }
   }
  }
+ drawn=[.1,.9,1.6];
  for(let side of [-1,1]){
   for(let s=-48;s<58;s+=12){
    building(side*42,s,9,10.8,side<0?5+rand()*5:1+rand()*4);
@@ -273,12 +289,14 @@ export function makeWorld(scene,gpu=true){
   pole(x,h+4.98,s,.09,1.38,.09,navy);
  }
  flush(false,false);
+ drawn=[1,2,4];
  for(let i=0;i<52;i++){
   const a=2*Math.PI*i/52,r=59+rand()*18;
   building(r*Math.cos(a),r*Math.sin(a),9,10,Math.sin(a)>.8?rand()*3+1:rand()*12+2,false);
   if(i%8===0)flush(false,false);
  }
  // Headland and the marina.
+ drawn=null;
  box(0,-15,75,54,1,285,0x8b8884);
  box(0,-15.5,50,850,.55,850,0x36b2c2);flush(false,false);
  for(let i=0;i<55;i++){
@@ -297,13 +315,13 @@ export function makeWorld(scene,gpu=true){
   const x=rand()*340-170,y=13+rand()*35,s=rand()*380-155;
   for(let k=0;k<5;k++)orb(x+k*5,y+rand()*3,s,16+rand()*20,.82+rand()*2.75,9,0xffc7a1);
  }
- flush(false,false,new T.MeshBasicMaterial({vertexColors:true}));
+ if(gpu)parts=[];else flush(false,false,new T.MeshBasicMaterial({vertexColors:true}));
  for(let i=0;i<12;i++){
   for(let k of [-1,1])box(k*.32,0,0,.7,.048,.15,0x435164,k*.33);
   let bird=flush(false,false);bird.position.set(rand()*65-35,5+rand()*9,-rand()*65-14);birds.push(bird);
  }
  // Gradient skydome
- const sky=new T.Mesh(new T.SphereGeometry(390,32,20),new T.ShaderMaterial({side:T.BackSide,depthWrite:false,
+ const sky=new T.Mesh(new T.SphereGeometry(390,32,20),gpu?celSky(rand,sunWay):new T.ShaderMaterial({side:T.BackSide,depthWrite:false,
  vertexShader:'varying vec3 v;void main(){v=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
  fragmentShader:`varying vec3 v;void main(){vec3 n=normalize(v);float a=max(.0,n.y);
  vec3 c=mix(vec3(1.,.51,.255),vec3(.69,.255,.296),smoothstep(.015,.23,a));
