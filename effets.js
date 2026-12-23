@@ -25,10 +25,27 @@ export function makeEffects(scene){
  const n=26,path=[],trail=new T.BufferGeometry(),pos=new Float32Array(n*6),fade=new Float32Array(n*2),ids=[];
  for(let i=0;i<n;i++){fade[i*2]=fade[i*2+1]=(1-i/(n-1))**1.5;if(i)ids.push(i*2-2,i*2-1,i*2,i*2,i*2-1,i*2+1)}
  trail.setAttribute('position',new T.BufferAttribute(pos,3).setUsage(T.DynamicDrawUsage));trail.setAttribute('fade',new T.BufferAttribute(fade,1));trail.setIndex(ids);
- const tail=new T.Mesh(trail,new T.ShaderMaterial({transparent:true,depthWrite:false,side:T.DoubleSide,uniforms:{force:{value:0}},
+ const tail=new T.Mesh(trail,new T.ShaderMaterial({transparent:true,depthWrite:false,side:T.DoubleSide,uniforms:{force:{value:0},hot:{value:0}},
   vertexShader:'attribute float fade;varying float f;void main(){f=fade;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-  fragmentShader:'varying float f;uniform float force;void main(){gl_FragColor=vec4(mix(vec3(1.4,.25,.1),vec3(2.1,1.2,.35),f),f*force*.55);}'}));
+  fragmentShader:'varying float f;uniform float force,hot;void main(){gl_FragColor=vec4(mix(mix(vec3(1.4,.25,.1),vec3(1.7,.1,.75),hot),mix(vec3(2.1,1.2,.35),vec3(2.7,1.7,.55),hot),f),f*force*.55);}'}));
  tail.frustumCulled=false;scene.add(tail);
+ // Each figure bursts: a ring that opens and sparks thrown backwards. Ablaze, the feet keep throwing some.
+ const waves=[0,1,2].map(()=>Object.assign(face(new T.RingGeometry(.86,1,44),0xffffff),{at:9}));let wave=0,due=0,hot=0;
+ const sparks=Array.from({length:44},()=>({t:9,life:1})),flakes=new T.InstancedMesh(new T.PlaneGeometry(1,1),new T.MeshBasicMaterial({color:new T.Color(2.4,1.35,.35),side:T.DoubleSide,fog:false}),sparks.length);let turn=0;
+ flakes.frustumCulled=false;flakes.instanceMatrix.setUsage(T.DynamicDrawUsage);scene.add(flakes);
+ const M=new T.Matrix4(),Q=new T.Quaternion(),Z=new T.Vector3(0,0,1),V=new T.Vector3(),K=new T.Vector3();
+ const spark=(x,y,z,vx,vy,life)=>Object.assign(sparks[turn++%sparks.length],{t:0,life,x,y,z,vx,vy});
+ function burst(x,y,z,force){
+  const o=waves[wave++%3];o.at=0;o.force=force;o.position.set(x,y,z-.3);o.material.color.copy(force>.9?tints.up:tints.tap);
+  for(let i=0,n=Math.round(4+force*8+hot*4);i<n;i++){const a=2.2+2.1*(i+Math.random())/n,v=(3+4*Math.random())*(.6+.5*force);spark(x,y,z+.25-.5*Math.random(),Math.cos(a)*v+3,Math.sin(a)*v+1.5,.28+.25*Math.random())}
+ }
+ function glitter(p,y,dt){
+  if(hot>.5&&!p.down&&(due-=dt)<0){due=.035;spark(p.x-.25,y-.75+Math.random()*.9,-p.s+.3-.6*Math.random(),p.v*.35-Math.random()*2,.4+Math.random()*1.8,.3+.3*Math.random())}
+  for(const o of waves){o.at+=dt;const u=o.at/.34;if(o.visible=u<1){o.scale.setScalar(.35+(1.1+o.force*.9)*(1-(1-u)**3));o.material.opacity=(1-u)**1.5*(.35+.5*o.force)}}
+  sparks.forEach((s,i)=>{s.t+=dt;const u=s.t/s.life;if(u>=1){flakes.setMatrixAt(i,M.makeScale(0,0,0));return}
+   s.vy-=9*dt;s.x+=s.vx*dt;s.y+=s.vy*dt;flakes.setMatrixAt(i,M.compose(V.set(s.x,s.y,s.z),Q.setFromAxisAngle(Z,Math.atan2(s.vy,s.vx)),K.set(.1+.03*Math.hypot(s.vx,s.vy),.035*(1-u)+.004,1)))});
+  flakes.instanceMatrix.needsUpdate=true;
+ }
  // Ghost: the same body, as a pale silhouette.
  let ghost=null;
  function makeGhost(){
@@ -43,12 +60,13 @@ export function makeEffects(scene){
   return {pose,parts,blob,fadeIn};
  }
  return {
-  update({p,y,t,camera,next,order,race,flow,ghostRunner}){
-   sign(p,next,order);
+  burst,
+  update({p,y,t,dt,fire,camera,next,order,race,flow,ghostRunner}){
+   sign(p,next,order);hot=fire;glitter(p,y,dt);
    const g=race.done?null:gates.at(-1);here.visible=!!g;if(g){here.position.set(g[0],g[2]+.02,-g[1]);here.material.uniforms.time.value=t}
-   path.unshift([p.x,y+.12,-p.s]);if(path.length>n||path.length>1&&Math.hypot(path[0][0]-path[1][0],path[0][2]-path[1][2])>2)path.length=Math.min(path.length,path.length>n?n:1);
-   for(let i=0;i<n;i++){const q=path[Math.min(i,path.length-1)],h=.2*(1-i/n)+.02;pos.set([q[0],q[1]-h,q[2],q[0],q[1]+h,q[2]],i*6)}
-   trail.attributes.position.needsUpdate=true;tail.material.uniforms.force.value=p.boost>0?1.6:Math.max(0,flow-.2)*1.25;tail.visible=flow>.2||p.boost>0;
+   path.unshift([p.x-.12,y+.12,-p.s-.22]);if(path.length>n||path.length>1&&Math.hypot(path[0][0]-path[1][0],path[0][2]-path[1][2])>2)path.length=Math.min(path.length,path.length>n?n:1);
+   for(let i=0;i<n;i++){const q=path[Math.min(i,path.length-1)],h=(.2+hot*(.2+.07*Math.sin(t*23-i*.9)))*(1-i/n)*Math.min(1,.25+i/6)+.02;pos.set([q[0],q[1]-h,q[2],q[0],q[1]+h,q[2]],i*6)}
+   trail.attributes.position.needsUpdate=true;tail.material.uniforms.hot.value=hot;tail.material.uniforms.force.value=Math.max(p.boost>0?1.6:Math.max(0,flow-.2)*1.25,hot*1.5);tail.visible=flow>.2||p.boost>0||hot>.05;
    if(ghostRunner){
     ghost??=makeGhost();const d=Math.hypot(ghostRunner.x-p.x,ghostRunner.s-p.s);
     ghost.pose(ghostRunner,t);ghost.blob.visible=false;

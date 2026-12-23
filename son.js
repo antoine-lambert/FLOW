@@ -56,6 +56,13 @@ async function samples(){
  put('in',swept(rate,.26,1.6,u=>1500+500*u,u=>hump(u)*.8));put('out',swept(rate,.3,1.3,u=>1150-450*u,u=>hump(u**.7)));
  put('wings',swept(rate,.9,.8,()=>900,u=>(1-u)*Math.max(0,Math.sin(u*TAU*10))**3));
  await rest();
+ // A small crowd: clapping hands under a few voices.
+ {const n=rate*1.7|0,out=new Float32Array(n);
+  for(let v=0;v<9;v++){const f0=190+230*Math.abs(noise()),a=filter(760+160*noise(),4,rate),b=filter(1250+200*noise(),5,rate),late=.22*Math.abs(noise()),vib=5+2*noise();let ph=0;
+   for(let i=late*rate|0;i<n;i++){const t=i/rate-late,u=t/1.35;if(u>1)break;ph+=f0*(1+.28*Math.sin(Math.PI*Math.min(1,u*1.3))+.012*Math.sin(TAU*vib*t))/rate;const x=2*(ph%1)-1+.25*noise();out[i]+=(a(x).band+.7*b(x).band)*hump(Math.min(1,u))*.13}}
+  await rest();for(let c=0;c<170;c++){const at=rate*(.05+1.45*Math.abs(noise()))|0,g=.1+.14*Math.abs(noise()),f=filter(1100+900*Math.abs(noise()),1.2,rate);for(let i=0;i<rate*.02;i++)if(at+i<n)out[at+i]+=f(noise()).band*g*Math.exp(-i/rate/.004)*2*Math.min(1,2*(1-at/n))}
+  put('cheer',out)}
+ await rest();
  const long=swept(rate,3.2,.5,()=>700,()=>1),k=Math.floor(rate*.2),n=long.length-k;for(let i=0;i<k;i++)long[i]=long[i]*Math.sqrt(i/k)+long[n+i]*Math.sqrt(1-i/k);put('wind',long.slice(0,n));
  await rest();
  // Cicadas: a fast rattle that swells and fades.
@@ -74,11 +81,15 @@ const layers={
  perc(k){k.each((bar,at)=>{for(let i=0;i<16;i++)k.hiss(at+(i+(i%2?.12:0))*beat/4,i%4===2?.05:.022,i%4===2?.13:.055,i%4===2?7500:9000);for(const b of [.75,2.5])k.note(88,at+b*beat,.03,{type:'triangle',gain:.09,decay:.03})})},
  beat(k){k.each((bar,at)=>{for(let b=0;b<4;b++){k.kick(at+b*beat);if(b%2){k.hiss(at+b*beat,.11,.34,1500);k.hiss(at+b*beat+.012,.07,.2,2300)}}})},
  pluck(k){k.each((bar,at)=>{const c=chords[bar];[0,1.5,2.25,3,3.5].forEach((b,i)=>{for(const m of c.slice(1))k.note(m+12,at+b*beat,.09,{type:'sawtooth',gain:.06,cut:2600,decay:.07,pan:i%2?.5:-.5})});[0,2,1,3,2,1,3,2].forEach((n,i)=>k.note(c[n]+12,at+i*beat/2,.2,{type:'triangle',gain:.1,decay:.15,pan:i%2?-.35:.35}))})},
- lead(k){k.each((bar,at)=>{for(const [b,m,l] of air[bar])for(const d of [-5,5])k.note(m,at+b*beat,l*beat,{type:'sawtooth',gain:.085,cut:2400,attack:.02,release:.16,detune:d,pan:d/20})})}
+ lead(k){k.each((bar,at)=>{for(const [b,m,l] of air[bar])for(const d of [-5,5])k.note(m,at+b*beat,l*beat,{type:'sawtooth',gain:.085,cut:2400,attack:.02,release:.16,detune:d,pan:d/20})})},
+ // Only ablaze: open hats between the beats, a running arpeggio and a clap that answers.
+ hype(k){k.each((bar,at)=>{const c=chords[bar];for(let b=0;b<4;b++)k.hiss(at+(b+.5)*beat,.16,.12,7000);for(const b of [.75,2.75,3.5])k.hiss(at+b*beat,.09,.16,1700);
+  for(let i=0;i<16;i++)k.note(c[[0,1,2,3,2,1,3,2][i%8]]+(i%4===3?24:12),at+i*beat/4,.07,{type:'sawtooth',gain:.075,cut:3200,decay:.06,pan:i%2?-.4:.4});
+  for(const b of [0,1.5,3])k.note(bass[bar]+12,at+b*beat,.2,{type:'sawtooth',gain:.12,cut:900,decay:.12})})}
 };
 async function render(name){
  const wide=!['bass','perc','beat'].includes(name),ctx=new OfflineAudioContext(wide?2:1,frames+tail,rateOf),out=ctx.createGain();out.connect(ctx.destination);
- if(['pad','pluck','lead'].includes(name)){
+ if(['pad','pluck','lead','hype'].includes(name)){
   const room=ctx.createConvolver(),b=ctx.createBuffer(2,rateOf*1.5,rateOf),wet=ctx.createGain();for(let c=0;c<2;c++){const d=b.getChannelData(c);for(let i=0;i<d.length;i++)d[i]=noise()*Math.exp(-i/rateOf/.32)}
   room.buffer=b;wet.gain.value=.35;out.connect(room).connect(wet).connect(ctx.destination);
  }
@@ -104,7 +115,7 @@ async function render(name){
 }
 // ---- Live mix ---------------------------------------------------------------
 export function makeSound(){
- let ctx,bank,ready,hum,flown=0,effects,town,music,tone,master,wind,windTone,cicada,mix={},on=true,tune=true,tick=0,cues=[],turn=0,breath=0,call=3,quiet=null;
+ let ctx,bank,ready,hum,flown=0,effects,town,music,tone,master,wind,windTone,cicada,mix={},on=true,tune=true,tick=0,cues=[],turn=0,breath=0,call=3,quiet=null,origin=0,hot=false,fell=0;
  try{const s=JSON.parse(localStorage.getItem('flow-son')||'{}');on=s.on!==false;tune=s.tune!==false}catch{}
  const keep=()=>{try{localStorage.setItem('flow-son',JSON.stringify({on,tune}))}catch{}};
  const to=(param,v,time=.1)=>param.setTargetAtTime(v,ctx.currentTime,time);
@@ -128,7 +139,7 @@ export function makeSound(){
   hum=node(0);{const tone0=ctx.createBiquadFilter();tone0.frequency.value=520;tone0.connect(hum).connect(town);for(const f of [87,131.5]){const o=ctx.createOscillator();o.type='sawtooth';o.frequency.value=f;o.connect(tone0);o.start()}}
   prepare().then(made=>{
    wind=loop(bank.wind[0],windTone);cicada=loop(bank.cicada[0],town);
-   const at=ctx.currentTime+.1;for(const n in made)mix[n]=loop(made[n],tone,at);
+   const at=origin=ctx.currentTime+.1;for(const n in made)mix[n]=loop(made[n],tone,at);
   }).catch(()=>{});
  }
  const live=()=>on&&ctx&&ctx.state==='running'&&bank;
@@ -140,6 +151,10 @@ export function makeSound(){
  function bell(m,gain=.1,after=0,len=.22,type='triangle'){
   const at=ctx.currentTime+after;for(const [k,v] of [[1,1],[2,.28],[3.01,.1]]){const o=ctx.createOscillator(),g=ctx.createGain();o.type=k===1?type:'sine';o.frequency.value=hz(m)*k;g.gain.setValueAtTime(0,at);g.gain.linearRampToValueAtTime(gain*v,at+.004);g.gain.setTargetAtTime(0,at+.004,len/k);o.connect(g).connect(effects);o.start(at);o.stop(at+len*7)}
  }
+ // Figures play with the band: their notes wait for the next sixteenth and come from the chord of the bar.
+ const slot=()=>{if(!origin||!tune)return 0;const g=beat/4,x=(ctx.currentTime-origin)/g;return Math.max(0,(Math.ceil(x-.12)-x)*g)};
+ const chord=after=>chords[origin?Math.floor(Math.max(0,ctx.currentTime+after-origin)/(4*beat)+.01)%bars:0];
+ function stab(notes,after,gain){const at=ctx.currentTime+after,f=ctx.createBiquadFilter(),g=ctx.createGain();f.frequency.setValueAtTime(4200,at);f.frequency.setTargetAtTime(700,at,.07);g.gain.setValueAtTime(0,at);g.gain.linearRampToValueAtTime(gain,at+.004);g.gain.setTargetAtTime(0,at+.03,.09);f.connect(g).connect(effects);for(const m of notes)for(const d of [-8,8]){const o=ctx.createOscillator();o.type='sawtooth';o.frequency.value=hz(m);o.detune.value=d;o.connect(f);o.start(at);o.stop(at+.7)}}
  const scale=[69,72,74,76,79,81,84,86,88,91,93,96],guard=f=>(...a)=>{if(live())try{f(...a)}catch{}};
  const api={
   get on(){return on},get tune(){return tune},
@@ -165,16 +180,20 @@ export function makeSound(){
   crash:guard(ground=>{play('thud',1,.8);play(ground,.6,.75);play('scrape',.6,.8);play('out',.6,.7);play('slap',.4,.8)}),
   wings:guard(()=>{if(ctx.currentTime<flown)return;flown=ctx.currentTime+1.4;play('wings',.3,1,Math.random()-.5,town)}),
   grade:guard((grade,n)=>{
-   if(grade==='parfait'){const i=Math.min(n,scale.length-3);bell(scale[i],.13);bell(scale[i+2],.1,.07,.3)}
-   else if(grade==='bien')bell(76,.075,0,.12);
+   const good=grade==='parfait'||grade==='bien';
+   if(good){const top=grade==='parfait',at=slot(),c=chord(at),i=Math.min(n,7),up=k=>c[k%4]+12*(1+Math.floor(k/4));bell(up(i),top?.13:.08,at,.2);if(top){bell(up(i+2),.1,at+beat/4,.3);stab(c.slice(1).map(m=>m+(hot?12:0)),at,.045)}play('thud',top?.4:.22,1.5)}
    else{bell(52,.13,0,.09,'square');bell(51,.1,.06,.12,'square')}
   }),
   surge:guard(()=>{play('whoosh',.6,.6);play('whoosh',.4,1.5);[57,64,69,76].forEach((m,i)=>bell(m,.11,i*.045,.35))}),
+  // The tune opens up with the state, and falls behind a door for a second when it is lost.
+  fire:guard(on=>{hot=on;tick=0;if(on){play('whoosh',.7,.55);const at=slot(),c=chord(at);stab([c[0]-12,...c,c[1]+12],at,.075);[0,1,2,3,4].forEach(k=>bell(c[k%4]+12*(1+(k>>2)),.1,at+k*beat/4,.4));play('cheer',.42,1,.15,town)}else{fell=1.1;[64,60,57,52].forEach((m,i)=>bell(m,.09,i*.07,.18))}}),
+  // Where we are in the beat: 1 on it, 0 just before the next.
+  get pulse(){return origin&&ctx.state==='running'?1-((ctx.currentTime-origin)/beat%1+1)%1:0},
   beep:guard(last=>bell(last?81:69,.13,0,last?.4:.14)),
   pick:guard(()=>bell(76,.07,0,.12)),
   gate:guard(n=>{bell(n%2?76:79,.08,0,.16,'sine');bell(n%2?84:88,.09,.09,.3,'sine')}),
   finish:guard(won=>(won?[69,72,76,81,84,88]:[72,76,79]).forEach((m,i)=>bell(m,.12,i*.1,.55))),
-  reset(){cues=[];breath=0},
+  reset(){cues=[];breath=0;hot=false;fell=0},
   // Menus put the tune behind a door.
   hush(value){
    if(!ctx||quiet===value)return;quiet=value;to(town.gain,value?.25:1,.2);if(value)to(tone.frequency,420,.15);tick=0;
@@ -188,12 +207,13 @@ export function makeSound(){
    if(!a&&speed>.6&&(breath+=dt)>.62){breath=0;api.inhale=!api.inhale;play(api.inhale?'in':'out',.035+.05*(speed-.6)/.4)}
    if((call-=dt)<0){call=4+Math.random()*8;const pan=Math.random()*1.6-.8,base=100+Math.random()*7,n=2+Math.floor(Math.random()*3);
     for(let i=0;i<n;i++){const o=ctx.createOscillator(),g=ctx.createGain(),w=ctx.createStereoPanner(),at=ctx.currentTime+i*.13;w.pan.value=pan;o.frequency.setValueAtTime(hz(base),at);o.frequency.exponentialRampToValueAtTime(hz(base+4),at+.03);o.frequency.exponentialRampToValueAtTime(hz(base-5),at+.09);g.gain.setValueAtTime(0,at);g.gain.linearRampToValueAtTime(.022,at+.015);g.gain.linearRampToValueAtTime(0,at+.1);o.connect(g).connect(w).connect(town);o.start(at);o.stop(at+.12)}}
-   if((tick-=dt)>0)return;tick=.1;
+   if(hot&&!a&&(api.next=(api.next??5)-dt)<0){api.next=6+3*Math.random();play('cheer',.24,1,Math.random()-.5,town)}
+   fell-=dt;if((tick-=dt)>0)return;tick=.1;
    const high=clamp(p.floor/11),feel=flow;
    if(!mix.pad)return;
    to(wind.gain,.01+.03*high+.09*speed**2.2*(a?1.35:1),.15);to(windTone.frequency,350+1500*speed**1.5+300*high,.15);to(cicada.gain,.2*(1-.75*high),.6);
-   to(tone.frequency,p.started?2200+13000*ramp(speed+feel*.5,.2,1):900,.35);
-   const levels={pad:1.35-.3*feel,bass:p.started?.5+.25*ramp(speed,.2,.8):0,perc:2.6*ramp(speed,.25,.75),beat:.55*Math.max(ramp(feel,.08,.3),p.started?.55*ramp(speed,.3,.8):0),pluck:2.1*ramp(feel,.28,.5),lead:1.9*ramp(feel,.6,.82)};
+   to(tone.frequency,fell>0?480:p.started?2200+13000*ramp(speed+feel*.5,.2,1):900,fell>0?.05:.35);
+   const levels={pad:1.35-.3*feel,bass:p.started?.5+.25*ramp(speed,.2,.8):0,perc:2.6*ramp(speed,.25,.75),beat:.55*Math.max(ramp(feel,.08,.3),p.started?.55*ramp(speed,.3,.8):0),pluck:2.1*ramp(feel,.28,.5),lead:hot?2:1.9*ramp(feel,.6,.82),hype:hot?1.5:0};if(hot){levels.beat=.75;levels.pluck=2.1}if(fell>0)levels.beat=.1;
    for(const n in levels)to(mix[n].gain,levels[n],.45);
   }
  };

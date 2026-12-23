@@ -15,11 +15,13 @@ const over=.2;
 const boldExact=.17;
 // Surge: spends half the gauge on a burst of speed, during which the runner jumps further.
 export const surge={cost:.5,time:1.7};
+// A full gauge sets the runner ablaze until the first mistake, or until the gauge is spent: faster, with cheaper surges.
+export const cost=g=>g.fire?.3:surge.cost;
 export const press={tap:1,bold:2,surge:3,low:4};
 // A drone follows: metres of lead at most, and its speed.
 export const lead=15,chase=6.9;
 export function start(race){
- return {p:spawn(),flow:0,combo:0,most:0,exact:0,moves:0,order:null,rest:9,sore:0,kick:0,trip:0,fault:false,recent:[],bolds:0,surges:0,hunter:race?-lead:null,race:race?{next:0,t:0,on:true,splits:[],done:false}:null};
+ return {p:spawn(),flow:0,combo:0,most:0,exact:0,moves:0,order:null,rest:9,sore:0,fire:false,kick:0,trip:0,fault:false,recent:[],bolds:0,surges:0,hunter:race?-lead:null,race:race?{next:0,t:0,on:true,splits:[],done:false}:null};
 }
 // The next move on the runner's line, and the time left before it starts.
 // In the line it is known earlier, even during a move, with the names of the figures on offer.
@@ -76,7 +78,7 @@ function follow(g){
 const steep=['kong','flip','leap','drop','dropflip','slide'];
 function blunder(g,grade){
  const a=g.p.action,fall=grade!=='tard'&&steep.includes(a.type)||g.sore>0;
- a.botch=g.fault=fall?2:1;a.since=grade==='faux'?.06:a.t;g.sore=3;g.combo=0;g.flow*=fall?.15:.5;g.p.boost=0;
+ a.botch=g.fault=fall?2:1;a.since=grade==='faux'?.06:a.t;g.sore=3;g.combo=0;g.flow*=fall?.15:.5;g.p.boost=0;g.fire=false;
  if(a.type==='climb'){a.t*=1.8;a.duration*=1.8}
 }
 function tumble(g,type){
@@ -89,17 +91,17 @@ function settle(g,grade,type){
  const again=g.recent.includes(type);g.recent=[type,...g.recent].slice(0,3);
  if(grade==='parfait'||grade==='bien'){
   const top=grade==='parfait';g.combo++;g.most=Math.max(g.most,g.combo);if(top)g.exact++;
-  g.p.action.top=top;g.flow=Math.min(1,g.flow+(top?.2:.12)*(again?.75:1));g.kick=top?1:.4
+  g.p.action.top=top;g.flow=Math.min(1,g.flow+(top?.23:.18)*(again?.8:1));g.kick=top?1:.4
  }else blunder(g,grade);
 }
 export function tick(g,dt,drive,dir,pressed){
- const p=g.p,out={};
+ const p=g.p,out={},hot=g.fire;
  const code=pressed&3,kind=code||(pressed?press.low:0),age=code?(pressed>>2)/100:0;
- if(kind===press.surge&&g.flow>=surge.cost&&!(p.boost>0)){g.flow-=surge.cost;p.boost=surge.time;g.surges++;out.surge=true}
+ if(kind===press.surge&&g.flow>=cost(g)&&!(p.boost>0)){g.flow-=cost(g);p.boost=surge.time;g.surges++;out.surge=true}
  else {if(kind&&kind!==press.surge)command(g,kind,age,out)}
  g.rest+=dt;g.sore-=dt;if(p.stagger&&(p.stagger+=dt)>1)p.stagger=0;if(!p.action)follow(g)
  // Flow lifts the top speed; a stumble or a move without timing costs some of it.
- p.gain=1+.07*g.flow+.09*g.kick+(p.boost>0?.27:0)-(g.trip>0?.36:0);
+ p.gain=1+.07*g.flow+(g.fire?.03:0)+.09*g.kick+(p.boost>0?.27:0)-(g.trip>0?.36:0);
  const e=travel(p,dt,drive,dir);Object.assign(out,e);
  {
   const a=p.action;
@@ -111,6 +113,8 @@ export function tick(g,dt,drive,dir,pressed){
   }
   if(!a){if(p.boost>0)p.boost-=dt;g.kick*=Math.exp(-dt*1.1);g.trip-=dt;g.flow=Math.max(0,g.flow-dt*(p.v<3?.2:.035))}
  }
+ if(g.flow>=.999)g.fire=true;else if(g.flow<.02)g.fire=false;
+ if(g.fire!==hot)out.fire=g.fire?1:-1;
  const r=g.race;
  if(g.hunter!==null&&r&&!r.done){
   // It circles above a runner in trouble instead of rushing in: one mistake hurts, a series is fatal.

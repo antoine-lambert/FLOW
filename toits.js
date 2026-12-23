@@ -1,7 +1,7 @@
 // First level, "Les toits": the old quarter, the harbour, then the upper town.
 // Raised decks make the upper way; the roofs below them make the lower one.
 export const toits={
- id:'toits',name:'Les toits',version:7,start:7,medals:[['Or',51],['Argent',55],['Bronze',62]],
+ id:'toits',name:'Les toits',version:8,start:7,medals:[['Or',50],['Argent',54],['Bronze',61]],
  added:[[20.7,1.9],[55.3,3.0],[66.0,2.6],[75.4,3.7],[85.4,2.8],[100.9,5.1],[108.7,11.0],[115.6,5.3],[140.2,4.9],[170.7,7.3],[176.4,3.2],[185.0,7.4],[192.9,1.7],[204.1,7.8],[215.2,6.3],[221.7,6.3],[227.0,2.1],[229.2,2.2],[236.1,4.3],[280.9,6.4]],
  build({roof,ramp,deck,cargo,put,extra}){
   // The old quarter: a first run, then the first slope.

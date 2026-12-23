@@ -2,7 +2,7 @@ import * as T from './three.module.min.js';
 import {makeWorld} from './world.js';
 import {level,levels,following} from './niveau.js';
 import {makeDrone} from './drone.js';
-import {start,tick,ahead as nextMove,opening,press as moves,surge,round,pack,ghostOf,gates,medals,clock,version} from './course.js';
+import {cost,start,tick,ahead as nextMove,opening,press as moves,surge,round,pack,ghostOf,gates,medals,clock,version} from './course.js';
 import {pictos} from './pictos.js';
 import {makeEffects} from './effets.js';
 import {makeSound,groundAt} from './son.js';
@@ -71,7 +71,7 @@ $('place').textContent=level.name.toUpperCase();$('kicker').textContent='FLOW / 
 // The level is part of the address, so switching reloads the page.
 for(const id of ['level','other']){$(id).textContent=(id==='level'?'Niveau '+(levels.indexOf(following)+1)+' : ':'')+following.name+' ›';$(id).onclick=()=>{location.href=location.pathname+'?niveau='+following.id}}
 function reset(){
- game=start(true);p=game.p;record=[];pressed=queued=0;swipe=null;wait=ready?1.3:99;$('count').textContent='';audio.reset();ghost=best?ghostOf(best.frames):null;effects.clear();paused=false;camY=0;
+ game=start(true);p=game.p;record=[];pressed=queued=0;swipe=null;wait=ready?1.3:99;$('count').textContent='';audio.reset();fire=punch=dip=0;document.body.classList.remove('hot');ghost=best?ghostOf(best.frames):null;effects.clear();paused=false;camY=0;
  $('hud').hidden=false;$('veil').hidden=true;$('tip').style.opacity=1;$('level').hidden=ready;$('again').hidden=false;$('title').textContent='PAUSE';$('resume').textContent='Reprendre';
  $('time').textContent='0:00,00';$('split').textContent=best?'Record '+clock(best.time):'Or '+clock(medals[0][1]);$('tip').textContent=ready?'Prépare-toi':'Touche l’écran pour partir';
 }
@@ -80,7 +80,7 @@ function pause(){
  paused=!paused;swipe=null;
  $('hud').hidden=paused;$('veil').hidden=!paused;
  if(paused){
-  $('info').innerHTML='Il court tout seul, le drone aussi. Chaque obstacle a sa figure. Suis la flèche du picto dès qu’il s’affiche : <b>glisse vers le haut</b> pour passer par-dessus, <b>vers le bas</b> pour passer dessous ou descendre. Pile dans le cercle, c’est « Parfait ». Un geste oublié ou faux le fait trébucher, ou tomber si l’obstacle est haut. <b>Glisse vers l’avant</b> : élan, avec une demi-jauge.';
+  $('info').innerHTML='Il court tout seul, le drone aussi. Chaque obstacle a sa figure. Suis la flèche du picto dès qu’il s’affiche : <b>glisse vers le haut</b> pour passer par-dessus, <b>vers le bas</b> pour passer dessous ou descendre. Pile dans le cercle, c’est « Parfait ». Un geste oublié ou faux le fait trébucher, ou tomber si l’obstacle est haut. <b>Glisse vers l’avant</b> : élan, avec une demi-jauge. Garde-la jusqu’à la <b>remplir</b> et tu es <b>en feu</b> : plus rapide, élans moins chers, jusqu’à la première faute.';
  }
 }
 $('pause').onclick=pause;$('restart').onclick=()=>{reset()};$('resume').onclick=pause;$('again').onclick=reset;
@@ -91,7 +91,7 @@ function act(kind,age=0){if(paused||wait>0)return;const code=kind===moves.low?4:
 // Three short lessons, one bit per gesture already mastered.
 function teach(){
  if(!p.started||wait>0||p.action||game.order){$('tip').style.opacity=!p.started&&wait>9?1:0;return}
- const surgeTip=!(learnt&8)&&game.flow>=surge.cost&&'Glisse vers l’avant : élan';
+ const surgeTip=!(learnt&8)&&game.flow>=cost(game)&&'Glisse vers l’avant : élan';
  const say=next&&next.eta<1.7?next.ask==='low'?!(learnt&4)&&(next.now==='down'?'Glisse vers le bas : descends':'Glisse vers le bas : passe dessous'):next.up?!(learnt&2)&&'Glisse vers le haut : monte sur la passerelle':!(learnt&2)?'Glisse vers le haut : passe par-dessus':surgeTip:surgeTip;
  if(say)$('tip').textContent=say;$('tip').style.opacity=say?1:0;
 }
@@ -151,9 +151,11 @@ function step(dt,frame){
  const drive=1,dir=round.dir(Math.PI/2);
  const old=p.phase;
  if(frame&&!game.race.done&&p.started)record.push(pack(frame.steps,frame.delta,drive,dir,pressed));
- const {begin,end,grade,gate,finish:over,trip,surge:burst,caught,missed,order}=tick(game,dt,drive,dir,pressed);pressed=queued;queued=0;
+ const {begin,end,grade,gate,finish:over,trip,surge:burst,caught,missed,order,fire:blaze}=tick(game,dt,drive,dir,pressed);pressed=queued;queued=0;
+ if(blaze){audio.fire(blaze>0);document.body.classList.toggle('hot',blaze>0);if(blaze>0){buzz([25,40,25,40,60]);punch=calm;effects.burst(p.x,p.floor+1,-p.s,1.6);const o=$('blaze');o.classList.remove('on');void o.offsetWidth;o.classList.add('on')}}
  if(order)audio.pick();if(missed)praise('rate');if(caught){audio.trip();buzz([60,40,90]);const ended=game;setTimeout(()=>{if(game===ended)lost()},750)}
  if(burst){audio.surge();buzz(30);learn(3);}
+ if(grade==='parfait'||grade==='bien'){const top=grade==='parfait';punch=Math.max(punch,(top?1:.5)*calm);effects.burst(p.x,p.floor+.9,-p.s,top?1:.45)}
  if(grade){praise(grade);if(grade==='parfait'||grade==='bien')learn(lastMove)}
  if(trip){trip>1?audio.crash(under()):audio.trip();buzz(trip>1?[90,40,60]:40);if(trip>1&&life)for(let i=0;i<4;i++)life.puff(p.x+i*.5,p.floor,p.s,1,1.5,0)}
  if(p.down&&p.down.t<p.down.stop&&life&&Math.floor(p.down.t*14)!==Math.floor((p.down.t-dt)*14))life.puff(p.x,p.floor,p.s,.6,1,0);
@@ -163,7 +165,7 @@ function step(dt,frame){
   audio.move(begin,p,under());
  }
  if(end){
-  const big={drop:.35,dropflip:1,flip:.75,sideflip:.75,twist:.8,gainer:.8,leap:.8,soft:.6,climb:.1,arm:.1,slide:.1}[end]??.4;audio.land(under(),big);if(big>.7)buzz(14);
+  const big={drop:.35,dropflip:1,flip:.75,sideflip:.75,twist:.8,gainer:.8,leap:.8,soft:.6,climb:.1,arm:.1,slide:.1}[end]??.4;audio.land(under(),big);if(big>.7)buzz(14);dip=Math.max(dip,big*calm);
   life&&life.puff(p.x,p.floor,p.s,end==='climb'?.3:.95);
  }else if(!p.action&&Math.floor(old/Math.PI)!==Math.floor(p.phase/Math.PI)){audio.step(under(),clamp(p.v/8),Math.floor(p.phase/Math.PI)%2?1:-1);if(life&&p.v>3)life.puff(p.x,p.floor,p.s,.25+p.v*.02,Math.sin(p.yaw)*2,Math.cos(p.yaw)*2)}
 }
@@ -177,18 +179,20 @@ function board(){
  spot.set(next.x,next.floor+1.85,0).project(camera);
  o.style.transform='translate(-50%,-100%) translate('+clamp((spot.x+1)/2*innerWidth,half,innerWidth-half).toFixed(1)+'px,'+((1-spot.y)/2*innerHeight).toFixed(1)+'px)';
 }
-let camX=-99,zoom=1,lead0=0,tall=0;const thickness=scene.fog?.density;
+let camX=-99,zoom=1,lead0=0,tall=0,fire=0,punch=0,dip=0;const calm=matchMedia('(prefers-reduced-motion:reduce)').matches?.3:1;const thickness=scene.fog?.density;
 // From the south: the runner on the left third, what comes next on the right.
 function sideView(dt,targetY){
  const a=camera.aspect,wide=clamp((a-.55)/1.15),air=p.action&&['leap','drop','dropflip'].includes(p.action.type)?.07:0;
  zoom=lerp(zoom,1+(p.boost>0?.12:0)+air,exp(2.6,dt));
- const W=(13+wide*10.2)*zoom,D=W/a/2/Math.tan(17*Math.PI/180),jump=Math.abs(p.x-camX)>9;
+ // Ablaze the camera comes closer and lower; a figure nudges it in, a landing pushes it down.
+ fire=lerp(fire,game.fire?1:0,exp(game.fire?3:5,dt));punch*=Math.exp(-dt*7);dip*=Math.exp(-dt*9);
+ const W=(13+wide*10.2)*zoom*(1-.07*fire-.03*punch),D=W/a/2/Math.tan(17*Math.PI/180),jump=Math.abs(p.x-camX)>9;
  // The camera has weight too: the runner pulls ahead in a surge and falls back in a stumble, then it catches up; height goes through two easings.
  lead0=lerp(lead0,p.v,exp(1.5,dt));tall=jump?targetY:lerp(tall,targetY,exp(6,dt));
  camX=jump?p.x:lerp(camX,p.x+lead0*.2,exp(5,dt));camY=jump?targetY:lerp(camY,tall,exp(6,dt));
- const x=camX+W*.235,y=camY+1.55+(1-wide)*1.2,shake=p.down?.16*Math.sin(t*52)*Math.max(0,1-p.down.t/.35):game.trip>0?.05*Math.sin(t*46)*game.trip:0;
+ const x=camX+W*.235,y=camY+1.55+(1-wide)*1.2-.12*dip,shake=p.down?.16*Math.sin(t*52)*Math.max(0,1-p.down.t/.35):game.trip>0?.05*Math.sin(t*46)*game.trip:0;
  if(scene.fog)scene.fog.density=thickness*Math.min(1,15/D);
- camera.fov=34;camera.updateProjectionMatrix();camera.position.set(x-D*.15,y+D*.15+shake,D);camera.lookAt(x,y+shake,0);
+ camera.fov=34;camera.updateProjectionMatrix();camera.position.set(x-D*(.15+.05*fire),y+D*(.15-.06*fire)+shake,D);camera.lookAt(x,y+shake,0);
 }
 function draw(dt){
  const y=pose(p,t);
@@ -205,16 +209,16 @@ function draw(dt){
  next=nextMove(p,!game.order||game.order.kind===moves.bold);
  {
   const all=gates.at(-1)[0],[drones,me,shade]=$('dash').children,at=(o,x)=>o.style.left=clamp(x/all)*100+'%';at(drones,Math.max(0,game.hunter));at(me,p.x);shade.hidden=!ghost;if(ghost)at(shade,ghost.g.p.x);
-  $('alarm').style.opacity=.75*clamp((7.5-(p.x-game.hunter))/6)*(.65+.35*Math.sin(t*9));$('flow').className=game.flow>=surge.cost&&!(p.boost>0)?opening(p)?'ready now':'ready':'';
+  $('alarm').style.opacity=.75*clamp((7.5-(p.x-game.hunter))/6)*(.65+.35*Math.sin(t*9));$('flow').className=game.flow>=cost(game)&&!(p.boost>0)?opening(p)?'ready now':'ready':'';
  }
  teach();
  $('flow').firstChild.style.transform='scaleX('+game.flow+')';$('flow').lastChild.textContent='×'+(1+Math.floor(game.flow*3.99));
  $('time').textContent=clock(game.race.t);
- effects.update({p,y,t,camera,next,order:game.order,race:game.race,flow:game.flow,ghostRunner:ghost&&game.race.on&&!ghost.g.race.done?ghost.to(game.race.t):null});
-  crowd.update(p,t,dt,camera);drone.update(p,game.hunter,t,dt,game.race.caught);
+ effects.update({p,y,t,dt,fire,camera,next,order:game.order,race:game.race,flow:game.flow,ghostRunner:ghost&&game.race.on&&!ghost.g.race.done?ghost.to(game.race.t):null});
+  crowd.update(p,t,dt,camera,fire);drone.update(p,game.hunter,t,dt,game.race.caught);
   light.time.value=t;if(life.update(p,t,dt,camera))audio.wings();
   castHero(p.x,y,-p.s);if(Math.abs(camera.position.x+3-shadowAt)>8)stillShadows(camera.position.x+3+Math.min(6,p.v),false);
-  image?image.render(scene,camera,clamp((p.v-6.8)/2.2)*(p.boost>0?.52:.36)):renderer.render(scene,camera);board();
+  image?image.render(scene,camera,clamp((p.v-6.8)/2.2)*(p.boost>0?.52:.36)+.1*fire,{fire,punch,beat:audio.pulse**2,time:t%60}):renderer.render(scene,camera);board();
 }
 reset();
 let last=performance.now(),frames=0,total=0,before=0,prior=0,settled=false;

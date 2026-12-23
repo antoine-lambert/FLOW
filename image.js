@@ -17,12 +17,14 @@ export function makeImage(renderer,sunWay){
   void main(){vec3 c=texture2D(map,vUv).rgb*.2;for(int i=0;i<4;i++){vec2 o=vec2(i<2?-1.:1.,i%2==0?-1.:1.);c+=texture2D(map,vUv+o*texel*1.3).rgb*.2;}gl_FragColor=vec4(c,1.);}`);
  const large=pass({map:tex(),wide:tex(),texel:texel()},`varying vec2 vUv;uniform sampler2D map,wide;uniform vec2 texel;
   void main(){vec3 c=vec3(0.);for(int i=0;i<4;i++){vec2 o=vec2(i<2?-1.:1.,i%2==0?-1.:1.);c+=texture2D(wide,vUv+o*texel*.7).rgb*.25;}gl_FragColor=vec4(texture2D(map,vUv).rgb+c*.85,1.);}`);
- const final=pass({map:tex(),glow:tex(),source:tex(),sun:{value:new T.Vector3()},rush:{value:0},rich:{value:1},ratio:{value:1}},`varying vec2 vUv;uniform sampler2D map,glow,source;uniform vec3 sun;uniform float rush,rich,ratio;
+ const final=pass({map:tex(),glow:tex(),source:tex(),sun:{value:new T.Vector3()},rush:{value:0},rich:{value:1},ratio:{value:1},fire:{value:0},punch:{value:0},beat:{value:0},time:{value:0}},`varying vec2 vUv;uniform sampler2D map,glow,source;uniform vec3 sun;uniform float rush,rich,ratio,fire,punch,beat,time;
   void main(){vec2 out0=vUv-.5;float far=dot(out0,out0);
   vec3 c=texture2D(map,vUv).rgb;
   // Speed stretches the edges of the frame only.
   float pull=rush*smoothstep(.16,.5,far);
   if(pull>.01){for(int i=1;i<5;i++)c+=texture2D(map,vUv-out0*pull*.016*float(i)).rgb;c*=.2;}
+  // A figure hits the frame: colours part for an instant towards the edges.
+  if(punch>.02){vec2 o=out0*far*punch*.07;c.r=mix(c.r,texture2D(map,vUv-o).r,.8);c.b=mix(c.b,texture2D(map,vUv+o).b,.8);}
   if(rich>.5){
    c+=texture2D(glow,vUv).rgb*.13;
    if(sun.z>.01){
@@ -35,7 +37,14 @@ export function makeImage(renderer,sunWay){
   // Grade: soft shoulder, violet in the shadows, gold in the lights.
   c*=1.2;
   float l=dot(c,vec3(.25,.62,.13));
-  c=mix(vec3(l),c,1.13);
+  c=mix(vec3(l),c,1.13+.2*fire);
+  if(fire>.01){
+   // Ablaze: drawn speed lines above and below, and a warm rim that breathes with the beat.
+   float row=floor(vUv.y*96.),h=fract(sin(row*91.73)*4375.5),x=fract(vUv.x*(.3+.35*h)+time*(1.1+1.3*h)+h*7.);
+   float dash=step(.7,h)*smoothstep(0.,.015,x)*smoothstep(.1+.22*h,.02,x)*smoothstep(.24,.48,abs(out0.y));
+   c+=(vec3(1.,.74,.4)*dash*.5+vec3(1.,.34,.12)*far*(.3+.22*beat))*fire;
+  }
+  c*=1.+.13*punch;
   c+=vec3(.012,.0,.034)*(1.-smoothstep(0.,.3,l));
   c*=mix(vec3(.95,.98,1.07),vec3(1.05,1.005,.93),smoothstep(.08,.75,l));
   c=max(c,0.);vec3 high=.62+.38*(1.-exp(-(c-.62)/.38*.8));c=mix(c,high,step(.62,c));
@@ -54,7 +63,7 @@ export function makeImage(renderer,sunWay){
   // Weaker phones keep the light and the grade, without the glow.
   simple(){rich=false},
   get rich(){return rich},
-  render(scene,camera,rush){
+  render(scene,camera,rush,mood){
    renderer.setRenderTarget(main);renderer.render(scene,camera);
    const auto=renderer.shadowMap.enabled;
    if(rich){
@@ -63,7 +72,7 @@ export function makeImage(renderer,sunWay){
     let wide=down[3];
     for(let i=2;i>=0;i--){large.uniforms.map.value=down[i].texture;large.uniforms.wide.value=wide.texture;large.uniforms.texel.value.set(1/wide.width,1/wide.height);blit(large,up[i]);wide=up[i]}
    }
-   const u=final.uniforms;u.map.value=main.texture;u.glow.value=up[0].texture;u.source.value=down[1].texture;u.rush.value=rush;u.rich.value=rich?1:0;
+   const u=final.uniforms;u.map.value=main.texture;u.glow.value=up[0].texture;u.source.value=down[1].texture;u.rush.value=rush;for(const k in mood)u[k].value=mood[k];u.rich.value=rich?1:0;
    camera.getWorldDirection(look);spot.copy(sunWay).normalize();const face=look.dot(spot);
    spot.multiplyScalar(100).add(camera.position).project(camera);
    u.sun.value.set(spot.x*.5+.5,spot.y*.5+.5,Math.max(0,Math.min(1,(face-.35)*2.2,(1.5-(spot.y*.5+.5))*4)));

@@ -105,6 +105,9 @@ const skin=`attribute vec3 bone;attribute vec2 zone;attribute vec4 clip;attribut
   // The head, and a little of the chest, turn towards the runner.
   float turn=look.x*(bone.x>1.5&&bone.x<2.5?.75*bone.z+.25:bone.x<1.5&&bone.x>.5?.22*bone.z:0.);
   if(abs(turn)>.001){vec3 n=(joint0(1.,a,b,k)*vec4(0.,.55,0.,1.)).xyz;float c=cos(turn),s=sin(turn);mat4 r=mat4(c,0.,-s,0.,0.,1.,0.,0.,s,0.,c,0.,0.,0.,0.,1.);r[3].xyz=n-mat3(r)*n;pose0=r*pose0;}
+  // Arms thrown up to cheer, from the shoulders.
+  if(look.w>.01){float up=(bone.x>5.5&&bone.x<8.5||bone.x>11.5?bone.z:0.)+(bone.y>5.5&&bone.y<8.5||bone.y>11.5?1.-bone.z:0.);
+   if(up>.001){float side=max(bone.x,bone.y)>11.5?-1.:1.;vec3 n=(joint0(1.,a,b,k)*vec4(side*.2,.463,0.,1.)).xyz;pose0=pose0*(1.-up*look.w)+joint0(1.,a,b,k)*(up*look.w);float t=side*up*look.w*2.6,c=cos(t),s=sin(t);mat4 r=mat4(c,s,0.,0.,-s,c,0.,0.,0.,0.,1.,0.,0.,0.,0.,1.);r[3].xyz=n-mat3(r)*n;pose0=r*pose0;}}
  }`;
 export function makeCrowd(scene){
  const {table}=poses(),clock={value:0},[g,low]=body(),most=48;
@@ -147,12 +150,12 @@ export function makeCrowd(scene){
   return 1;
  }
  let shown=[];
- function update(p,t,dt,camera){
+ function update(p,t,dt,camera,fire=0){
   clock.value=t;camera.getWorldDirection(view);let n=0,n2=0;shown=[];
   const vx=Math.sin(p.yaw)*p.v,vs=Math.cos(p.yaw)*p.v;
   folk.forEach(f=>{
    f.phase+=f.rate*dt;
-   const dx=f.hx+f.ox-p.x,ds=f.hs+f.os-p.s,level=Math.abs(p.y-f.y)<1.9;
+   const dx=f.hx+f.ox-p.x,ds=f.hs+f.os-p.s,level=Math.abs(p.floor-f.y)<1.9;
    if(!f.fixed){
     // Step out of the way: look at the closest approach within the next half second.
     let tx=0,ts=0,rush=2.2;
@@ -177,12 +180,13 @@ export function makeCrowd(scene){
    f.x=f.hx+f.ox;f.s=f.hs+f.os;
    const cx=f.x-camera.position.x,cy=f.y+.9-camera.position.y,cz=-f.s-camera.position.z,far=Math.hypot(cx,cy,cz)*.6,front=cx*view.x+cy*view.y+cz*view.z;
    const away=Math.hypot(f.x-p.x,f.s-p.s),side=wrap(Math.atan2(p.x-f.x,p.s-f.s)-f.yaw);
-   const want=away<8&&Math.abs(p.y-f.y)<4&&Math.abs(side)<2.3?-clamp(side,-1.15,1.15):0;f.look+=(want-f.look)*Math.min(1,dt*(want?7:2.5));
+   const want=away<8&&Math.abs(p.floor-f.y)<4&&Math.abs(side)<2.3?-clamp(side,-1.15,1.15):0;f.look+=(want-f.look)*Math.min(1,dt*(want?7:2.5));
+   const joy=fire>.5&&away<15&&dx>-5&&Math.abs(p.floor-f.y)<5?1:0;f.joy=(f.joy||0)+(joy-(f.joy||0))*Math.min(1,dt*(joy?6:2.2));
    if(solid(f.x,f.s,f.y,.16)){f.ox*=.85;f.os*=.85}
    if(far>46||front<-1.2||far<.95)return;const to=far<17?spec:plain,at=far<17?n++:n2++;
    f.sun??=f.shaded?0:lit(f.x,f.s,f.y+.7);
-   m.compose(v.set(f.x,f.y,-f.s),q.setFromEuler(e.set(0,-f.yaw,0)),k.setScalar(f.size)).toArray(to.mat.array,at*16);
-   const c=clips[f.clip];to.clip.setXYZW(at,c.first,c.n,((f.phase%1)+1)%1,0);to.tints.setXYZW(at,...f.tints);to.look.setXYZW(at,f.look,f.mask,f.sun*(1-smooth(14.5,17,far)),0);shown.push(f);
+   m.compose(v.set(f.x,f.y+(f.fixed?0:f.joy*.2*Math.abs(Math.sin(t*6.1+f.hx))),-f.s),q.setFromEuler(e.set(0,-f.yaw,0)),k.setScalar(f.size)).toArray(to.mat.array,at*16);
+   const c=clips[f.clip];to.clip.setXYZW(at,c.first,c.n,((f.phase%1)+1)%1,0);to.tints.setXYZW(at,...f.tints);to.look.setXYZW(at,f.look,f.mask,f.sun*(1-smooth(14.5,17,far)),f.joy*(.88+.12*Math.sin(t*12.2+f.hx)));shown.push(f);
   });
   for(const a of [...Object.values(spec),...Object.values(plain)])a.needsUpdate=true;others.count=n2;people.count=spot.count=n;for(const o of cast)o.count=n;
  }
