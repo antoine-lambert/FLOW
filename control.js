@@ -30,14 +30,17 @@ export function travel(p,dt,drive,angle,auto){
   const diff=wrap(angle-p.yaw);
   if(drive>.01)p.yaw+=clamp(diff*ease(13*dt),-dt*7.7,dt*7.7);
   const desired=drive*7.95*(p.gain??1)*(1-.82*clamp((Math.abs(diff)-.69)/1.8,0,1));
-  if(line){
+  if(p.down){
+   // Thrown to the ground: a slide that dies out, a moment to get up, then the first steps.
+   const d=p.down;d.t+=dt;p.v=d.t<d.stop?d.v*(1-d.t/d.stop):2.6*clamp((d.t-d.end)/.4+1,0,1);if(d.t>=d.end)p.down=null;
+  }else if(line){
    // A body has weight: speed is gained by the legs, kept for a while, and a little is lost in each landing.
    const gap=desired-p.v;p.v+=dt*(gap>0?Math.min(gap*3.6,p.boost>0?10:8):Math.max(gap*(p.gain<.7?4.5:1.1),-16));
    if(p.fall&&p.since<.12&&p.v>4)p.v-=dt*p.fall*1.1;
   }else p.v+=(desired-p.v)*ease(dt*(p.v>desired?9.8:4.85));
   if(p.v<.04&&!drive)p.v=0;
   let dx=Math.sin(p.yaw),ds=Math.cos(p.yaw);
-  const hit=p.up&&above(p,4.6)||(city?scan(p,dx,ds):findObstacle(p,dx,ds));
+  const hit=p.down?null:p.up&&above(p,4.6)||(city?scan(p,dx,ds):findObstacle(p,dx,ds));
   const act=city&&hit&&hit.a<=hit.trigger&&p.v>.12?choose(p,hit,dx,ds):null;
   const go=hit&&(!city||!hit.block&&(hit.a>hit.trigger||act)||act)&&p.v>.12&&(drive>.01||p.v>2.05);
   approach=go?hit:null;

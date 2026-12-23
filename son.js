@@ -161,6 +161,7 @@ export function makeSound(){
   }),
   land:guard((ground,force)=>{play(ground,.3+.4*force,.9);play(ground,.22+.25*force,1,.12);play('thud',.12+.75*force,1.1-.25*force)}),
   trip:guard(()=>{play('scrape',.5,1.2);play('thud',.7);play('out',.4,.8)}),
+  crash:guard(ground=>{play('thud',1,.8);play(ground,.6,.75);play('scrape',.6,.8);play('out',.6,.7);play('slap',.4,.8)}),
   wings:guard(()=>{if(ctx.currentTime<flown)return;flown=ctx.currentTime+1.4;play('wings',.3,1,Math.random()-.5,town)}),
   grade:guard((grade,n)=>{
    if(grade==='parfait'){const i=Math.min(n,scale.length-3);bell(scale[i],.13);bell(scale[i+2],.1,.07,.3)}

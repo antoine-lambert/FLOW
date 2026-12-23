@@ -188,7 +188,35 @@ export function athlete(scene,gpu){
  const sprintHip=[.445,.164,-.386,-.51,-.24,.26,.88,1.31,1.54,1.48,1.22,.91];
  const sprintKnee=[-.9,-1.13,-1.01,-1.23,-1.96,-2.36,-2.29,-2.02,-1.72,-1.26,-.77,-.77];
  const sprintShoe=[0,-.76,-1.19,-1.42,-1.44,-1.26,-.81,-.55,-.31,-.18,.05,.11];
- const sway={a:0,v:0,t:0,since:9};
+ const sway={a:0,v:0,t:0,since:9},flail=new T.Quaternion();
+ // Fall forward, by key poses: time (0 to 1 while sliding, then 1 to 2 while getting up), pitch of the body, hips,
+ // chest, head, thigh and knee of the leading leg, of the other one, arms, elbows, spread, feet.
+ const plunge=[
+  [0,.75,.74,-.1,.3, .1,-.9,-.3,-1, 1.5,.5,.5,-.3],
+  [.22,1.2,.42,-.05,.55, -.1,-.8,-.5,-1.1, 2.1,.7,.35,-.7],
+  [.45,1.56,.17,.12,.6, -.25,-1.1,-.3,-1.5, 2.45,.9,.35,-.9],
+  [1,1.52,.15,.1,.5, 0,-.25,.05,-.15, 2.2,1.3,.45,-.9],
+  [1.25,1.36,.24,.25,.45, .35,-.9,0,-.3, .9,1.75,.4,-.5],
+  [1.52,.95,.46,.05,.4, 1.75,-1.95,.2,-1.15, .95,.35,.2,.2],
+  [1.78,.6,.72,-.12,.3, 1.35,-1.3,-.35,-.75, .3,.7,.2,.1],
+  [2,.3,.88,-.1,.2, .8,-.8,-.3,-.5, 0,.9,.15,0]];
+ const to=(o,x,k,z=0)=>o.quaternion.slerp(flail.setFromEuler(flat.set(x,0,z)),k);
+ function fallen(d){
+  const k=(d.k??(d.back||d.deep?1:ease(d.t/.13)))*(1-ease((d.t-d.end+.24)/.24)),up=clamp((d.t-d.stop)/(d.end-d.stop));let hips;
+  if(d.back){
+   // Knocked over by the gate: on the back, feet first, legs thrown up by the shock.
+   hips=read('rise',d.t<d.stop?0:.12+.88*up,other);body.quaternion.slerp(flail.identity(),k);const kick=d.k===undefined?0:Math.sin(PI*clamp(d.t/.45)),limp=1-ease(up/.35);
+   [pelvis,chest,head,...limbs.flatMap(l=>[l.thigh,l.shin,l.foot,l.arm,l.elbow,l.hand])].forEach((o,i)=>toward(o,other,i,k));
+   for(const l of limbs){l.thigh.quaternion.multiply(bendQ.setFromAxisAngle(side,k*(kick*(l.side>0?.95:.6)+limp*(l.side>0?.75:.3))));l.shin.quaternion.multiply(bendQ.setFromAxisAngle(side,-k*limp*(l.side>0?1.15:.45)))}
+   head.quaternion.premultiply(bendQ.setFromAxisAngle(side,-.45*limp*k));
+  }else{
+   const x=d.t<d.stop?d.t/d.stop:1+up;let i=0;while(i<plunge.length-2&&plunge[i+1][0]<x)i++;
+   const a=plunge[i],b=plunge[i+1],m=ease((x-a[0])/(b[0]-a[0])),q=a.map((v,j)=>mix(v,b[j],m));hips=q[2];
+   to(body,-q[1],k,.12*Math.sin(PI*clamp(x/1.6)));to(pelvis,0,k);to(chest,q[3],k);to(head,q[4],k);
+   for(const l of limbs){const j=l.side>0?5:7;to(l.thigh,q[j],k,l.side*.07);to(l.shin,q[j+1],k);to(l.foot,q[12],k);to(l.arm,q[9]+l.side*.12,k,l.side*q[11]);to(l.elbow,q[10],k);to(l.hand,-.15,k)}
+  }
+  return mix(.93,hips,k);
+ }
  const smoothly=line&&gpu&&joiner([body,pelvis,chest,head,...limbs.flatMap(l=>[l.thigh,l.shin,l.foot,l.arm,l.elbow,l.hand])]);
  return function pose(p,t){
   const modern=p.modern;
@@ -430,6 +458,20 @@ export function athlete(scene,gpu){
    }
   }
   if(smoothly){
+   // Mistakes: arms that beat the air and a trunk thrown forward, then the fall itself and the way back up.
+   const botch=A?.botch&&type!=='slide'&&type!=='climb'?ease((A.t-A.since)/.2):0,shaken=p.stagger?ease(p.stagger/.08)*(1-ease((p.stagger-.42)/.5)):0,wild=p.down?0:Math.max(botch,shaken);
+   if(wild>0){
+    const beat=t*13;
+    chest.quaternion.premultiply(bendQ.setFromAxisAngle(side,-wild*(.5+.14*Math.sin(beat*.8))));head.quaternion.premultiply(bendQ.setFromAxisAngle(side,wild*.34));
+    for(const l of limbs){l.arm.quaternion.slerp(flail.setFromEuler(flat.set(.55+1.35*Math.sin(beat+l.side*1.3),0,l.side*(.75+.3*Math.cos(beat)))),wild*.9);l.elbow.quaternion.slerp(flail.setFromEuler(flat.set(.55+.35*Math.cos(beat+l.side),0,0)),wild*.9)}
+    y-=.1*shaken;root.position.y-=.1*shaken;
+    if(botch&&A.botch>1){
+     // The feet catch: the body tips over the obstacle, head first.
+     const k=ease((A.t-A.since)/.3)*.85;to(body,-.8,k);for(const l of limbs){to(l.thigh,l.side>0?-.25:.25,k*.8,l.side*.07);to(l.shin,l.side>0?-.8:-1.2,k*.8)}
+    }
+   }
+   if(A?.botch&&type==='slide'){const at=fallen({t:A.t-A.since,stop:9,end:99,back:true,k:ease((A.t-A.since)/.14)})-(y-base);y+=at;root.position.y+=at}
+   if(p.down){const at=fallen(p.down,p.stride)-(y-base);y+=at;root.position.y+=at}
    // Weight of the trunk: it leans into an acceleration, tips forward at the landing and swings back past upright.
    const h=Math.max(0,Math.min(.05,t-sway.t));sway.t=t;
    if(!A&&p.fall&&since<sway.since)sway.v-=Math.min(9,p.fall)*.3;sway.since=A?9:since;
@@ -439,7 +481,7 @@ export function athlete(scene,gpu){
     chest.quaternion.premultiply(bendQ.setFromAxisAngle(side,loose));head.quaternion.premultiply(bendQ.setFromAxisAngle(side,-loose*.7));
     for(const l of limbs)l.arm.quaternion.premultiply(bendQ.setFromAxisAngle(side,-loose*.8));
    }
-   if(type==='slide'){root.userData.base=base;root.updateMatrixWorld(true);for(const l of limbs){aboveGround(l.arm,l.elbow,.06);aboveGround(l.elbow,l.hand,.05)}}
+   if(type==='slide'||p.down){root.userData.base=base;root.updateMatrixWorld(true);for(const l of limbs){aboveGround(l.arm,l.elbow,.06);aboveGround(l.elbow,l.hand,.05)}}
    smoothly.join(t,x);
    const firm=A?1-ease(u/.15):p.since===undefined?1:ease(p.since/.14);
    if(firm>.01){
@@ -463,7 +505,7 @@ export function athlete(scene,gpu){
     if(modern&&type==='slide'){minimum=Math.min(minimum,tip(l),support(l.foot,0,-.116,.065));continue}
     minimum=Math.min(minimum,over(tip(l),base),over(support(l.foot,0,-.116,.065),base),support(l.hand,0,-.104,0)-.022,support(l.elbow,0,0,0)-(modern?.043:.065));
    }
-   if(modern&&type==='drop'&&u>.44){
+   if(modern&&type==='drop'&&u>.44||(p.down||A?.botch&&type==='slide')&&smoothly){
     // Roll the support point over the far shoulder, torso, then hips.
     minimum=Math.min(minimum,support(head,0,.144,-.015)-.12,
      support(chest,-.18,.407,.028)-.092,support(chest,.18,.407,.028)-.092,
