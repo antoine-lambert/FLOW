@@ -25,10 +25,10 @@ export function joiner(joints,hard=650,back=21){
   fresh=lost;
  }
  // Correction of the hip height, once the contacts with the ground are known.
- function height(y){
+ function height(y,firm){
   if(!due)return hip.x;due=false;
   if(fresh){hip.r=hip.x=hip.v=0;hip.y=y;return 0}
-  const s=y-hip.y,free=75*h*h,d=Math.max(-free,Math.min(free,s-hip.r*grow)),x0=hip.x;
+  const s=y-hip.y,free=(firm?420:75)*h*h,d=Math.max(-free,Math.min(free,s-hip.r*grow)),x0=hip.x;
   hip.r=hip.r*grow+d;hip.x=x0*xx+hip.v*xv+hip.r-s;hip.v=hip.v*vv+x0*vx;hip.y=y;return hip.x;
  }
  return {join,height};

@@ -3,7 +3,7 @@ const chalk=0xfff3d9,navy=0x283757,terra=0xcd6344;
 export function horizon(all){({toits,port})[all.level.id](all)}
 function toits({ink,flush,rand,pick,water,along,level,box,pole,orb,cone,tree,palm,building}){
  // The harbour lies between A and B; the upper town goes on past the finish.
- const A=along(142),B=along(222),E=along(level.flag[0])+48,mid=(A+B)/2,wide=B-A;
+ const [A,B]=level.harbour,E=along(level.flag[0])+48,mid=(A+B)/2,wide=B-A;
  // Streets of the old quarter and of the upper town; a low quay between them.
  box((A-116)/2,-1,-4,A+108,2,68,0xe9c3a0);box((B+E+20)/2,-1,-4,E-B+28,2,68,0xe9c3a0);box(mid,-1,-14,wide+4,2,48,0xe3c7ad);
  box(mid,.2,9.6,wide+4,.4,.8,chalk);for(let x=A+4;x<B-2;x+=6)pole(x,.75,9.4,.3,.7,.3,navy);

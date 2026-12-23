@@ -159,6 +159,17 @@ export function dressCity({shape,serve,fine,nearby,box,pole,tile,orb,tree,palm,f
   for(let x=-b.w/2+.6;x<=b.w/2-.5;x+=(b.w-1.2)/2){const foot=surface(b.x+x,back,b.y,0),H=b.y-foot;pole(b.x+x,foot+H/2,back,.13,H,.13,navy);box(b.x+x,b.y-.06,b.s,.12,.12,b.d-.2,navy);box(b.x+x,b.y-.45,back-.35,.08,.08,1,navy,0,.75)}
  }
  // A slope: slabs that follow it, over a painted wall or, for a gangway, over posts.
+ // Springboard: orange boards on a dark frame, with chevrons towards the void.
+ function springboard(b){
+  const n=6,step=b.w/n,west=b.x-b.w/2;
+  for(let i=0;i<n;i++){
+   const x0=west+i*step,y0=topOf(b,x0),y1=topOf(b,x0+step),x=x0+step/2,y=(y0+y1)/2,a=Math.atan2(y1-y0,step);
+   box(x,y-.045,b.s,Math.hypot(step,y1-y0)-.025,.09,b.d,i%2?0xf2643a:0xff8a4a,a);
+   for(const k of [-1,1])box(x+.03,y+.012,b.s+k*b.d*.17,.13,.02,b.d*.36,0xfff3d9,a);
+   if(i>1)for(const k of [-1,1])box(x,(b.y+y)/2-.05,b.s+k*(b.d/2-.12),.12,Math.max(.05,y-b.y-.1),.12,navy);
+  }
+  box(b.x+b.w/2-.05,topOf(b,b.x+b.w/2)-.09,b.s,.14,.16,b.d+.1,navy);
+ }
  function incline(b){
   const n=Math.ceil(b.w/1.05),step=b.w/n,west=b.x-b.w/2,front=b.s-b.d/2,open=b.look==='passerelle',wall=walls[(b.id+2)%walls.length];
   for(let i=0;i<n;i++){
@@ -174,7 +185,7 @@ export function dressCity({shape,serve,fine,nearby,box,pole,tile,orb,tree,palm,f
   for(let i=used+.9;i<b.w-1.4;i+=1.7){const room=topOf(b,west+i+.6)-.9;if(room>2.6)art.wall('lierre',west+i,1.32,front-.022,1.4,2.5,0,-1);else if(room>1.4)art.wall('affiche'+Math.floor(rand()*5),west+i,1.45,front-.022,.56,.74,0,-1,.05)}
  }
  for(const b of towers){
-  if(b.foot!==undefined)incline(b);else
+  if(b.look==='tremplin')springboard(b);else if(b.foot!==undefined)incline(b);else
   ({conteneur:container,echafaudage:scaffold,passerelle:bridge,halle:hall,belvedere:hall})[b.look]?.(b)??(['conteneur','echafaudage','passerelle','halle','belvedere'].includes(b.look)||house(b));
   nearby(b.x,b.y+b.h/2,b.s,Math.max(b.w,b.d)/2+17);
   if(b.id%2)flush();

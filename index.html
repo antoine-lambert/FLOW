@@ -38,6 +38,10 @@ nav button{font-weight:700;background:#162535ba;border-radius:30px;padding:14px 
 #flow b{position:absolute;right:-34px;top:-8px;font-size:18px;font-style:italic;font-weight:1000}
 #grade.on{animation:pop .75s ease-out}
 #blaze{position:absolute;left:0;right:0;top:calc(var(--safeT) + 78px);text-align:center;line-height:1;font-weight:1000;font-style:italic;font-size:clamp(30px,5vw,54px);letter-spacing:-.04em;color:#fff3c4;text-shadow:0 0 22px #ff6a1e,0 3px 0 #d6326a;opacity:0;pointer-events:none}
+#turns{position:absolute;margin:-.6em 0 0 -.3em;font-weight:1000;font-style:italic;font-size:clamp(34px,6vw,60px);line-height:1;opacity:0;pointer-events:none;text-shadow:0 2px 0 #1b1230,0 0 14px #1b1230a0}
+#turns:before{content:'×';font-size:.62em}
+#turns.on{animation:turn .8s ease-out forwards}
+@keyframes turn{0%{opacity:0;transform:scale(1.9) rotate(-14deg)}18%{opacity:1;transform:scale(1)}75%{opacity:1}100%{opacity:0;transform:scale(.9)}}
 #blaze.on{animation:rush 1.1s ease-out}
 @keyframes rush{0%{opacity:0;transform:translateX(-40%) skewX(-18deg)}18%{opacity:1;transform:none}70%{opacity:1;transform:translateX(2%)}100%{opacity:0;transform:translateX(40%) skewX(-18deg)}}
 .hot #flow{border-color:#ffe08a;box-shadow:0 0 14px 2px #ff7a2ad0}
@@ -80,7 +84,7 @@ nav button{font-weight:700;background:#162535ba;border-radius:30px;padding:14px 
 <button id="level"></button>
 <div id="alarm"></div><div id="sign" hidden></div><div id="dash"><i></i><b></b><u></u></div>
 <div id="race"><b id="time">0:00,00</b><span id="split"></span></div>
-<div id="flow"><i></i><b></b></div><div id="grade"></div><div id="blaze">EN FEU !</div>
+<div id="flow"><i></i><b></b></div><div id="grade"></div><div id="turns"></div><div id="blaze">EN FEU !</div>
 <div id="count"></div>
 <div id="tools">
 <button id="restart" class="round" aria-label="Recommencer" title="Recommencer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10a8.3 8.3 0 1 1 1.4 7M4 4v6h6"/></svg></button>
@@ -89,6 +93,6 @@ nav button{font-weight:700;background:#162535ba;border-radius:30px;padding:14px 
 <div id="tip">Chargement…</div>
 </main>
 <div id="veil" hidden><section><div id="kicker"></div><h1 id="title">PAUSE</h1><div id="info"></div><nav><button id="resume">Reprendre</button><button id="again">Recommencer</button><button id="other"></button></nav><div id="sounds"><button id="sound">Son activé</button> <button id="tune">Musique activée</button></div><p id="credits">Course, glissade, roulade et passants : animations de Quaternius (CC0) · Fruits, glaces et cafés : Kenney (CC0)</p></section></div>
-<script type="importmap">{"imports":{"./arena.js":"./arena.js?v=f343747","./body.js":"./body.js?v=f343747","./cel.js":"./cel.js?v=f343747","./city.js":"./city.js?v=f343747","./control.js":"./control.js?v=f343747","./course.js":"./course.js?v=f343747","./decor.js":"./decor.js?v=f343747","./drone.js":"./drone.js?v=f343747","./effets.js":"./effets.js?v=f343747","./facade.js":"./facade.js?v=f343747","./foule.js":"./foule.js?v=f343747","./game.js":"./game.js?v=f343747","./gestes-foule.js":"./gestes-foule.js?v=f343747","./gestes.js":"./gestes.js?v=f343747","./horizon.js":"./horizon.js?v=f343747","./image.js":"./image.js?v=f343747","./lumiere.js":"./lumiere.js?v=f343747","./merge.js":"./merge.js?v=f343747","./mime.js":"./mime.js?v=f343747","./motifs.js":"./motifs.js?v=f343747","./motion.js":"./motion.js?v=f343747","./niveau.js":"./niveau.js?v=f343747","./objets.js":"./objets.js?v=f343747","./pictos.js":"./pictos.js?v=f343747","./port.js":"./port.js?v=f343747","./raccord.js":"./raccord.js?v=f343747","./runner.js":"./runner.js?v=f343747","./son.js":"./son.js?v=f343747","./terrasse.js":"./terrasse.js?v=f343747","./three.module.min.js":"./three.module.min.js?v=f343747","./toits.js":"./toits.js?v=f343747","./vie.js":"./vie.js?v=f343747","./world.js":"./world.js?v=f343747"}}</script>
-<script type="module" src="game.js?v=f343747"></script>
+<script type="importmap">{"imports":{"./arena.js":"./arena.js?v=4b1ff80","./body.js":"./body.js?v=4b1ff80","./cel.js":"./cel.js?v=4b1ff80","./city.js":"./city.js?v=4b1ff80","./control.js":"./control.js?v=4b1ff80","./course.js":"./course.js?v=4b1ff80","./decor.js":"./decor.js?v=4b1ff80","./drone.js":"./drone.js?v=4b1ff80","./effets.js":"./effets.js?v=4b1ff80","./facade.js":"./facade.js?v=4b1ff80","./foule.js":"./foule.js?v=4b1ff80","./game.js":"./game.js?v=4b1ff80","./gestes-foule.js":"./gestes-foule.js?v=4b1ff80","./gestes.js":"./gestes.js?v=4b1ff80","./horizon.js":"./horizon.js?v=4b1ff80","./image.js":"./image.js?v=4b1ff80","./lumiere.js":"./lumiere.js?v=4b1ff80","./merge.js":"./merge.js?v=4b1ff80","./mime.js":"./mime.js?v=4b1ff80","./motifs.js":"./motifs.js?v=4b1ff80","./motion.js":"./motion.js?v=4b1ff80","./niveau.js":"./niveau.js?v=4b1ff80","./objets.js":"./objets.js?v=4b1ff80","./pictos.js":"./pictos.js?v=4b1ff80","./port.js":"./port.js?v=4b1ff80","./raccord.js":"./raccord.js?v=4b1ff80","./runner.js":"./runner.js?v=4b1ff80","./son.js":"./son.js?v=4b1ff80","./terrasse.js":"./terrasse.js?v=4b1ff80","./three.module.min.js":"./three.module.min.js?v=4b1ff80","./toits.js":"./toits.js?v=4b1ff80","./vie.js":"./vie.js?v=4b1ff80","./world.js":"./world.js?v=4b1ff80"}}</script>
+<script type="module" src="game.js?v=4b1ff80"></script>
 </body></html>

@@ -15,8 +15,14 @@ export function makeEffects(scene){
  const face=(g,color)=>{const o=new T.Mesh(g,new T.MeshBasicMaterial({color,transparent:true,depthTest:false,depthWrite:false,fog:false}));o.renderOrder=9;o.visible=false;scene.add(o);return o};
  const tints={tap:new T.Color(1.5,1.5,1.5),up:new T.Color(2.1,1.25,.2),bad:new T.Color(2,.3,.15)};
  const hoop={ring:face(new T.RingGeometry(.52,.6,40),0xffffff),closing:face(new T.RingGeometry(.53,.6,40),0xffffff)};
+ // Where the roof will be met, closing in as it comes.
+ const spotOn=[[.8,.92],[.9,1]].map(([a,b])=>{const o=face(new T.RingGeometry(a,b,44),0xffffff);o.rotation.x=-Math.PI/2;return o});
+ function landing(p){
+  const a=p.action?.type==='air'?p.action:null;for(const o of spotOn)o.visible=!!a;if(!a)return;
+  const left=a.duration-a.t,late=left<.45;spotOn.forEach((o,i)=>{o.position.set(a.tx,a.land+.05,-a.ts);o.scale.setScalar(i?1+left*1.3:1);o.material.color.copy(late?tints.bad:tints.up);o.material.opacity=(i?.55:.95)*Math.min(1,a.t*5)});
+ }
  function sign(p,next,order){
-  const show=next&&next.eta<2.2&&next.left>-.35;for(const o of [hoop.ring,hoop.closing])o.visible=!!show;if(!show)return;
+  const show=next&&!next.air&&p.action?.type!=='air'&&next.eta<2.2&&next.left>-.35;for(const o of [hoop.ring,hoop.closing])o.visible=!!show;if(!show)return;
   const x=next.x,y=next.floor+1.02,k=Math.max(0,next.eta),c=order?order.bad?tints.bad:tints.up:tints.tap,now=k<.13;
   hoop.ring.position.set(x,y,.2);hoop.closing.position.set(x,y,.2);hoop.closing.scale.setScalar(1+k*1.5);
   hoop.ring.material.color.copy(now?tints.up:c);hoop.closing.material.color.copy(now?tints.up:c);hoop.ring.material.opacity=order?1:.6;hoop.closing.material.opacity=Math.max(0,.8-k*1.7);
@@ -62,11 +68,11 @@ export function makeEffects(scene){
  return {
   burst,
   update({p,y,t,dt,fire,camera,next,order,race,flow,ghostRunner}){
-   sign(p,next,order);hot=fire;glitter(p,y,dt);
+   sign(p,next,order);landing(p);hot=fire;glitter(p,y,dt);
    const g=race.done?null:gates.at(-1);here.visible=!!g;if(g){here.position.set(g[0],g[2]+.02,-g[1]);here.material.uniforms.time.value=t}
    path.unshift([p.x-.12,y+.12,-p.s-.22]);if(path.length>n||path.length>1&&Math.hypot(path[0][0]-path[1][0],path[0][2]-path[1][2])>2)path.length=Math.min(path.length,path.length>n?n:1);
    for(let i=0;i<n;i++){const q=path[Math.min(i,path.length-1)],h=(.2+hot*(.2+.07*Math.sin(t*23-i*.9)))*(1-i/n)*Math.min(1,.25+i/6)+.02;pos.set([q[0],q[1]-h,q[2],q[0],q[1]+h,q[2]],i*6)}
-   trail.attributes.position.needsUpdate=true;tail.material.uniforms.hot.value=hot;tail.material.uniforms.force.value=Math.max(p.boost>0?1.6:Math.max(0,flow-.2)*1.25,hot*1.5);tail.visible=flow>.2||p.boost>0||hot>.05;
+   trail.attributes.position.needsUpdate=true;tail.material.uniforms.hot.value=hot;tail.material.uniforms.force.value=Math.max(p.boost>0?1.6:Math.max(0,flow-.2)*1.25,hot*1.5,p.action?.type==='air'?1.3:0);tail.visible=flow>.2||p.boost>0||hot>.05||p.action?.type==='air';
    if(ghostRunner){
     ghost??=makeGhost();const d=Math.hypot(ghostRunner.x-p.x,ghostRunner.s-p.s);
     ghost.pose(ghostRunner,t);ghost.blob.visible=false;

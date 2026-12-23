@@ -101,10 +101,13 @@ export function rise(a){
  }
  return 0;
 }
+// Height of a thrown body above its take-off: a short push, then gravity alone.
+export const gravity=13;const shove=.08;
+export const flight=(a,t)=>t<shove?a.lift*t*t/2/shove:a.lift*(t-shove/2)-gravity*(t-shove)**2/2;
 // Leaving a platform on the feet: hop up, then one fall down to the lower ground.
 const hopOf=a=>a.type==='dropflip'?.5*a.duration*4.4:.16;
 const sail=(a,u)=>.87+hopOf(a)*u-(a.b.h-.06+hopOf(a))*u*u;
-export const fallSpeed=a=>['soft','dropflip'].includes(a.type)?(2*(a.b.h-.06)+hopOf(a))/a.duration:
+export const fallSpeed=a=>a.type==='air'?9:['soft','dropflip'].includes(a.type)?(2*(a.b.h-.06)+hopOf(a))/a.duration:
  (rise(a)*(fallG*(1-thrust)-launchV)-(a.fall||0)/.94)/a.duration;
 // Hip height above the ground through the roll, and its even rotation.
 const rollPath=[[-.1,1.45],[0,.93],[.05,.75],[.11,.635],[.18,.585],[.26,.597],[.36,.575],[.46,.543],[.54,.4],[.6,.27],[.66,.185],[.71,.185],[.77,.25],[.87,.41],[1,.58]];
@@ -147,6 +150,10 @@ export function motion(a,u,neutral,pose){
   twist=(type!=='precision'?-.35*k*Math.cos(pi*u):.07*k)*air;
  }else if(type==='dash'){
   y+=.18*pulse(u,.05,.24,.28,.5);
+ }else if(type==='air'){
+  // The finger turns the body (see whirl in course.js); the path does not depend on it.
+  w=pulse(u,0,.08,.94,1);tuck=a.tuck;y=b.y+flight(a,u*a.duration)+mix(neutral-b.y,.96,w);
+  spin=-a.turn;if(a.vrille)twist=k*a.turn;lean=mix(lean,-.2-.32*tuck+.12*Math.sin(u*a.duration*4.1)*(1-tuck),w);gaze=mix(gaze,.1-.45*tuck,w);
  }else if(type==='gainer'){
   // Backward rotation while still travelling forward: one leg kicks it off.
   spin=turn*track(snap,u);tuck=pulse(u,.14,.33,.54,.8);
@@ -222,6 +229,14 @@ export function flightLimb(a,u,lead,tuck,values){
  case 'dropflip':
   h=mix(.25,1.95,tuck);n=mix(-.7,-2.45,tuck);h=mix(h,lead?.85:-.1,out);n=mix(n,lead?-.7:-.95,out);
   b0=2.5-1.5*tuck-1.6*out;d=.4+.7*tuck;f=.3+.6*out;o=.12;shoe=-.6+.4*out;break;
+ case 'air':{
+  // Folded while it turns, wide open otherwise, legs reaching for the roof at the end.
+  const reach=smooth((.5-(1-u)*a.duration)/.36)*(1-tuck);
+  h=mix(mix(lead?.62:-.42,1.98,tuck),lead?.86:.2,reach);n=mix(mix(lead?-1.05:-.8,-2.45,tuck),lead?-.62:-.5,reach);
+  b0=mix(mix(lead?1.9:1.35,.92,tuck),.55,reach);d=mix(.22,1.3,tuck)+.25*reach;
+  // Unfolded, the legs keep running on air and the arms wheel against them.
+  {const free=(1-tuck)*(1-reach)*smooth(u*a.duration/.2),c=u*a.duration*8.2+(lead?0:pi);h+=free*(.62*Math.cos(c)-(lead?.45:-.45));n+=free*(.42*Math.sin(c)-.1);b0+=free*.75*Math.sin(c+.6);d+=free*.3*(1+Math.cos(c));}
+ f=mix(mix(1.3,.24,tuck),.95,reach);o=.13;shoe=mix(-.9,-.15,reach);break;}
  case 'climb':
   h+=lead?.58*pulse(u,.05,.22,.33,.49):.22*pulse(u,.16,.33,.48,.54);
   n+=lead?.48*pulse(u,.05,.22,.33,.49):0;

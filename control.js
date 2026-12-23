@@ -4,6 +4,12 @@ import {scan,choose,walk,above} from './city.js';
 import {wrap,clamp,advance} from './arena.js';
 const ease=x=>1-Math.exp(-x);
 export const spawn=()=>({x:0,s:0,v:0,vx:0,stride:1.55,push:0,yaw:Math.PI/2,turn:0,phase:0,prepare:0,land:0,action:null,floor:level.start,started:false,dist:0});
+// A roll on arrival: the last part of a drop, started where the runner stands.
+export function rollOut(p){
+ const time=1.3,length=p.v*time,part=.545,dx=Math.sin(p.yaw),ds=Math.cos(p.yaw),x=p.x-dx*length*part,s=p.s-ds*length*part;
+ const a=p.action={type:'drop',name:'roll',judged:true,target:null,entry:p.v,exit:p.v,pace:clamp(p.v/7.95,0,1),b:{y:p.floor,h:0,s:0,type:'drop'},x,s,dx,ds,yaw:p.yaw,from:p.yaw,side:1,tx:x+dx*length,ts:s+ds*length,length,duration:time/1.24,t:0,land:p.floor,prep:0,phase0:p.phase};
+ takeOff(p,a);a.t=part*a.duration;p.fall=0;p.land=0;
+}
 export function travel(p,dt,drive,angle){
  const oldX=p.x,oldS=p.s,oldYaw=p.yaw,oldV=p.v;
  p.land=Math.max(0,p.land-dt*4.8);
@@ -15,7 +21,7 @@ export function travel(p,dt,drive,angle){
   if(advance(p,dt)>=1){
    over=a.exit*(a.t-a.duration);p.fall=fallSpeed(a);p.since=a.t-a.duration;
    p.crouch=a.type==='drop'?rollExit:0;p.lifted=0;
-   p.phase=a.phase1;p.pins=a.arrival;p.impact=Math.min(1,.38+a.pace*.4+(['flip','sideflip','twist','gainer','dropflip'].includes(a.type)?.22:a.type==='climb'?-.45:0))
+   p.hard=a.type==='air';p.phase=a.phase1;p.pins=a.arrival;p.impact=Math.min(1,.38+a.pace*.4+(['flip','sideflip','twist','gainer','dropflip'].includes(a.type)?.22:a.type==='climb'?-.45:0))
    p.land=['drop','slide'].includes(a.type)?0:1;end=a.name??a.type;
   }
  }else{

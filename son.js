@@ -165,7 +165,7 @@ export function makeSound(){
   step:guard((ground,pace,side)=>{play(ground,.1+.26*pace,.94+.12*pace,side*.14)}),
   // Contacts are cued on the progress of the move.
   move:guard((name,p,ground)=>{
-   const a=p.action,type=a.type,what=a.target?props[a.target.kind]??looks[a.target.look]??'stone':'stone',heavy=['flip','sideflip','twist','gainer','dropflip','leap','drop'].includes(type);
+   const a=p.action,type=a.type,what=a.target?props[a.target.kind]??looks[a.target.look]??'stone':'stone',heavy=['air','flip','sideflip','twist','gainer','dropflip','leap','drop'].includes(type);
    play(ground,.34,.86);play('whoosh',heavy?.4:.2,heavy?.8:1.15);cues=[];
    const hands=(u,gap=.05)=>{for(const [k,s] of [[0,-.16],[gap,.16]])cues.push([u+k,()=>{play('slap',.42,1,s);play(what,.2,1.25,s);if(a.target?.kind==='rail')play('ring',.3,1,s)}])};
    const foot=(u,g=.34,m=what)=>cues.push([u,()=>play(m,g,1)]);
@@ -175,7 +175,7 @@ export function makeSound(){
      flip:()=>cues.push([.4,()=>play('whoosh',.28,1.3)]),sideflip:()=>cues.push([.4,()=>play('whoosh',.28,1.3)]),twist:()=>cues.push([.35,()=>play('whoosh',.32,1.35)])})[type]?.();
    cues.sort((x,y)=>x[0]-y[0]);
   }),
-  land:guard((ground,force)=>{play(ground,.3+.4*force,.9);play(ground,.22+.25*force,1,.12);play('thud',.12+.75*force,1.1-.25*force)}),
+  land:guard((ground,force)=>{if(api.flew)tick=0;play(ground,.3+.4*force,.9);play(ground,.22+.25*force,1,.12);play('thud',.12+.75*force,1.1-.25*force)}),
   trip:guard(()=>{play('scrape',.5,1.2);play('thud',.7);play('out',.4,.8)}),
   crash:guard(ground=>{play('thud',1,.8);play(ground,.6,.75);play('scrape',.6,.8);play('out',.6,.7);play('slap',.4,.8)}),
   wings:guard(()=>{if(ctx.currentTime<flown)return;flown=ctx.currentTime+1.4;play('wings',.3,1,Math.random()-.5,town)}),
@@ -189,6 +189,9 @@ export function makeSound(){
   fire:guard(on=>{hot=on;tick=0;if(on){play('whoosh',.7,.55);const at=slot(),c=chord(at);stab([c[0]-12,...c,c[1]+12],at,.075);[0,1,2,3,4].forEach(k=>bell(c[k%4]+12*(1+(k>>2)),.1,at+k*beat/4,.4));play('cheer',.42,1,.15,town)}else{fell=1.1;[64,60,57,52].forEach((m,i)=>bell(m,.09,i*.07,.18))}}),
   // Where we are in the beat: 1 on it, 0 just before the next.
   get pulse(){return origin&&ctx.state==='running'?1-((ctx.currentTime-origin)/beat%1+1)%1:0},
+  // Each turn climbs the chord; a great landing brings the drums back at once.
+  turn:guard(n=>{const at=slot(),c=chord(at);play('whoosh',.45,1.1+.18*n);for(const k of [n-1,n,n+1])bell(c[k%4]+12*(1+(k>>2)),.13,at+(k-n+1)*beat/8,.25)}),
+  cheer:guard(n=>play('cheer',.2+.09*n,1,.1,town)),
   beep:guard(last=>bell(last?81:69,.13,0,last?.4:.14)),
   pick:guard(()=>bell(76,.07,0,.12)),
   gate:guard(n=>{bell(n%2?76:79,.08,0,.16,'sine');bell(n%2?84:88,.09,.09,.3,'sine')}),
@@ -214,7 +217,8 @@ export function makeSound(){
    to(wind.gain,.01+.03*high+.09*speed**2.2*(a?1.35:1),.15);to(windTone.frequency,350+1500*speed**1.5+300*high,.15);to(cicada.gain,.2*(1-.75*high),.6);
    to(tone.frequency,fell>0?480:p.started?2200+13000*ramp(speed+feel*.5,.2,1):900,fell>0?.05:.35);
    const levels={pad:1.35-.3*feel,bass:p.started?.5+.25*ramp(speed,.2,.8):0,perc:2.6*ramp(speed,.25,.75),beat:.55*Math.max(ramp(feel,.08,.3),p.started?.55*ramp(speed,.3,.8):0),pluck:2.1*ramp(feel,.28,.5),lead:hot?2:1.9*ramp(feel,.6,.82),hype:hot?1.5:0};if(hot){levels.beat=.75;levels.pluck=2.1}if(fell>0)levels.beat=.1;
-   for(const n in levels)to(mix[n].gain,levels[n],.45);
+   const flying=a?.type==='air';if(flying){levels.beat=0;levels.perc*=.35;levels.bass*=.25;levels.hype*=.5}
+   for(const n in levels)to(mix[n].gain,levels[n],flying?.05:api.flew?.015:.45);api.flew=flying;
   }
  };
  return api;

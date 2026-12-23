@@ -15,6 +15,6 @@ export const pictos={
  climb:man(21,13,reach+'M19 20.500L26 17L33 15')+thing('M35 45V16H46'),
  deck:man(21,14,reach+'M19 20.500L25 16L31 12')+thing('M30 10H46M41 10V45'),
  leap:stride+gap,down:man(29,8,'M27 14L25 24M25 24L33 27L30 35M25 24L28 31L22 36M27 15L36 11M27 15L19 9')+step,
- flip:tuck+ahead,gainer:small(tuck+ahead,48,0,'-1 1'),sideflip:star+ahead,
+ air:small(tuck+ahead+tipped('M40.500 33A18.500 18.500 0 0 1 14 38','M17 43L11 34L20 34Z'),1,-1,.96),flip:tuck+ahead,gainer:small(tuck+ahead,48,0,'-1 1'),sideflip:star+ahead,
  twist:straight+spin,leapflip:small(tuck+ahead,7,-1,.72)+gap,dropflip:small(tuck+ahead,13,3,.72)+step,droptwist:small(straight+spin,13,3,.74)+step
 };

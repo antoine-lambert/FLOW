@@ -373,7 +373,7 @@ export function athlete(scene){
    const lift=Math.max(0,base+.003-minimum);
    root.position.y+=lift;y+=lift;
   }
-  {const d=smoothly.height(y);root.position.y+=d;y+=d}
+  {const d=smoothly.height(y,p.hard&&!(A&&type!=='drop')&&p.since<.3);root.position.y+=d;y+=d}
   if(dress)dress(t,{run,tuck,air:w,type,yaw:p.yaw});
   const below=floorAt(x,s,y-.45,0);
   shadow.position.set(x,below+.029,-s);shadow.visible=true;

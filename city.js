@@ -1,5 +1,6 @@
 // Moving through stacked floors: what lies ahead, and which move answers it.
-import {topOf} from './niveau.js';
+import {topOf,airs} from './niveau.js';
+import {flight,gravity} from './motion.js';
 import {objects,inside,ray,plan,daring,reachOf,climbReach,clamp,limit} from './arena.js';
 const supports=objects.filter(o=>o.kind==='tower');
 // Height of the floor under a point, for someone standing at height f.
@@ -66,6 +67,7 @@ function meet(p,dx,ds,o,f,d){
 function edge(p,at,out,dx,ds,d,f){
  const from=supports.find(o=>inside(at(d-.12),at(d-.12,1),o)&&Math.abs(topOf(o,at(d-.12))-f)<.1)??objects[0];
  const base={a:d,end:d,axis:'x',b:from,trigger:.5};
+ const spring=airs.find(([x])=>Math.abs(x-at(d))<.6);if(spring)return {...base,air:true,lift:spring[1],trigger:.35};
  // Another roof within reach (always for a tired runner too: nobody stays stuck at an edge), or a wall to catch across the gap.
  if(!p.low)for(let L=d+.3;L<d+Math.min(p.boost>0?6.9:5,.62*(Math.max(6,p.v))+.3);L+=.08){
   if(out(L+.5))break;
@@ -102,6 +104,14 @@ function runway(p,dx,ds,least,most,land,room){
 // Turn what was found into an action, or null when there is no safe landing.
 export function choose(p,hit,dx,ds){
  const f=p.floor,v=p.v,pace=clamp(v/7.95,0,1);
+ if(hit.air){
+  // A thrown body: the springboard sets the height, the run sets the distance, the first roof met is the landing.
+  const lift=hit.lift+(p.boost>0?1:0),far=clamp(v,7.6,10.8),a={type:'air',lift};let t=.4,land=0;
+  for(;t<3;t+=.005){const y=f+flight(a,t);if(gravity*t<lift)continue;land=surface(p.x+dx*far*t,p.s+ds*far*t,y,.1);if(land>0&&y<=land)break}
+  const length=far*t;
+  return {...a,target:hit.b,entry:v,exit:far*.97,pace,x:p.x,s:p.s,dx,ds,yaw:p.yaw,from:p.yaw,side:hit.b.id%2?1:-1,down:true,tx:p.x+dx*length,ts:p.s+ds*length,length,duration:t,t:0,land,
+   turn:0,rate:0,tuck:0,held:0,judged:true,vrille:!!(airs.findIndex(([x])=>Math.abs(x-p.x)<2)%2),b:{y:f,h:f-land,s:hit.a,type:'air',down:true}};
+ }
  if(hit.leap||hit.down){
   const length=hit.far,common={target:hit.b,entry:v,pace,x:p.x,s:p.s,dx,ds,yaw:p.yaw,from:p.yaw,side:hit.b.id%2?1:-1,down:!!hit.down,
    tx:p.x+dx*length,ts:p.s+ds*length,length,t:0,land:hit.land};
