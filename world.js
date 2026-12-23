@@ -2,6 +2,7 @@ import * as T from './three.module.min.js';
 import {mergeGeometries} from './merge.js';
 import {objects,ray,city} from './arena.js';
 import {dressCity} from './ville.js';
+import {pictures,cobbles,groundPlan} from './motifs.js';
 import {cel,celDepth,celSky,inkOf,slabs} from './cel.js';
 // Boxes with cut corners, in real size: their edges catch the light.
 const cuts=new Map();
@@ -34,6 +35,8 @@ export function makeWorld(scene,gpu=true,sunWay){
  // Smallest shape worth an ink line: [thinnest, middle, longest side].
  const line=[.05,.08,.5];let drawn=line,lift=0,crisp=false,sway=null;
  const windy=gpu&&cel({vertexColors:true},{ground:true,wind:true}),glass=gpu?c=>c+0x2000000:c=>c,water=gpu?c=>c+0x4000000:c=>c;
+ // Short round tile seen from its end: six sides, one cap.
+ const tube=mergeGeometries([new T.CylinderGeometry(.5,.5,1,7,1,true),new T.CircleGeometry(.5,7).rotateX(-Math.PI/2).translate(0,.5,0),new T.CircleGeometry(.5,7).rotateX(Math.PI/2).translate(0,-.5,0)]);
  let parts=[],group,hide=[],trees=[],birds=[];
  function add(shape,x,y,s,w,h,d,c,rz=0,rx=0,ry=0){
   q.setFromEuler(e.set(rx,ry,rz));m.compose(v.set(x,y+lift,-s),q,scale.set(w,h,d));
@@ -65,6 +68,13 @@ export function makeWorld(scene,gpu=true,sunWay){
   if(!parts.length)return;if(gpu&&parts.some(p=>p.attributes.sway))material=windy;
   const g=mergeGeometries(parts);group=new T.Mesh(g,material);group.castShadow=cast;group.receiveShadow=receive;if(gpu&&cast)group.customDepthMaterial=celDepth;scene.add(group);group.matrixAutoUpdate=false;parts=[];return group;
  }
+ // Small details go to a second pile, drawn only when the camera is near.
+ let spare=[];
+ const fine=f=>(...a)=>{[parts,spare]=[spare,parts];f(...a);[parts,spare]=[spare,parts]};
+ function nearby(x,y,s,range){
+  if(!spare.length)return;const main=group;[parts,spare]=[spare,parts];const mesh=flush(false);[parts,spare]=[spare,parts];if(!gpu){group=main;return}
+  const lod=new T.LOD();lod.position.set(x,y,-s);mesh.position.set(-x,-y,s);mesh.updateMatrix();lod.addLevel(mesh,0);lod.addLevel(new T.Object3D(),range);scene.add(lod);group=main;
+ }
  function texture(paint,w=256,h=256){
   const c=document.createElement('canvas');c.width=w;c.height=h;paint(c.getContext('2d'),w,h);
   const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=4;return t;
@@ -77,7 +87,10 @@ export function makeWorld(scene,gpu=true,sunWay){
  });
  const terra=0xcd6344,sea=0x286070,violet=0x493f60,cement=0xc4bfba;
  const surface=gpu?texture((ctx,w)=>slabs(ctx,w,rand),1024,1024):concrete.clone();surface.repeat.set(gpu?7.5:30,gpu?7.5:30);
- const floor=new T.Mesh(new T.PlaneGeometry(60,60),gpu?cel({map:surface}):new T.MeshLambertMaterial({map:surface}));
+ // Puddles: [x, s, radius, stretch]. Cobbles lie where the zone is positive, in metres from its edge.
+ const puddles=city?[[9.1,2.6,.95,1.7],[8,16.6,.8,1.6],[-7.3,13.2,.6,2],[-6.2,2,.8,1.8],[1.5,19.4,.75],[-12.4,20.4,1.2],[24.4,-7,1,1.5],[7.9,9.2,.7,1.8],[-19.6,-12.9,.9]]:[[12,-6,.9],[-15,8,.9]];
+ const zone=city?(x,s)=>Math.max(s+13.4,Math.min(1.1-Math.abs(s+22),24-Math.abs(x))):(x,s)=>1.6-Math.abs(Math.hypot(x,s)-6.9);
+ const floor=new T.Mesh(new T.PlaneGeometry(60,60),gpu?cel({map:surface},{ground:true,street:{plan:groundPlan(objects,puddles,zone),stones:texture((ctx,w)=>cobbles(ctx,w,rand),1024,1024)}}):new T.MeshLambertMaterial({map:surface}));
  floor.rotation.x=-Math.PI/2;floor.receiveShadow=true;scene.add(floor);
  box(0,-7.11,0,60,14.2,60,terra);
  // Promenade, perimeter rail and tile joints.
@@ -201,7 +214,7 @@ export function makeWorld(scene,gpu=true,sunWay){
  }
  lift=0;
  if(city)drawn=[.05,.3,.9];
- if(city)dressCity({box,pole,orb,tree,palm,flush,rand,pick,trees,glass,wave:f=>sway=f});
+ if(city){const art=gpu?pictures(scene):null;dressCity({fine,nearby,box,pole,tile:(...a)=>add(tube,...a),orb,tree,palm,flush,rand,pick,trees,glass,wave:f=>sway=f,art});art?.finish()}
  crisp=false;
  // Waterfront buildings, shutters, wrought iron balconies and rooftop furniture.
  const roofs=[0xce6741,0xc05131,0xb74b32,0xda7550],walls=[0xffbd88,0xffe6c6,0xeb9c7e,0xffcf98,0xf08f79,0xffeace,0xffbf84];

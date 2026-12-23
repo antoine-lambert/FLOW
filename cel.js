@@ -30,11 +30,12 @@ export function bakedLight(data){
 }
 const f=n=>n.toFixed(4);
 // Colours above 1 in blue are marks: +2 for window panes, +4 for water.
-export function cel(options,{ground=false,rim=false,wind=false}={}){
+// "street" ({plan,stones}) paves the floor: slabs, cobbles, kerbs, grime and puddles.
+export function cel(options,{ground=false,rim=false,wind=false,street=null}={}){
  light.brush.value??=brushes();
  const m=new T.MeshToonMaterial({gradientMap:ramp,...options});
  m.onBeforeCompile=shader=>{
-  Object.assign(shader.uniforms,light);
+  Object.assign(shader.uniforms,light);if(street)Object.assign(shader.uniforms,{plan:{value:street.plan},stones:{value:street.stones}});
   shader.vertexShader='uniform float time;varying float vInk;varying vec3 vWorld,vNrm;\n'+(wind?'attribute float sway;\n':'')+shader.vertexShader
    .replace('#include <begin_vertex>','#include <begin_vertex>\n'+(wind?`float gust=.6+.4*sin(time*.6+position.x*.13);
    transformed.x+=sway*gust*(sin(time*1.8+position.x*.6+position.z*.4)+.35*sin(time*5.1+position.x*2.3+position.y*2.));
@@ -49,7 +50,7 @@ export function cel(options,{ground=false,rim=false,wind=false}={}){
    #ifdef USE_COLOR
    if(color.r<0.){vInk=1.;${push}}
    #endif`);
-  shader.fragmentShader=`uniform float time,baked;uniform sampler2D brush,heroMap;uniform highp sampler3D volume;uniform mat4 heroMatrix;uniform vec3 toSun;
+  shader.fragmentShader=`${street?'uniform sampler2D plan,stones;':''}uniform float time,baked;uniform sampler2D brush,heroMap;uniform highp sampler3D volume;uniform mat4 heroMatrix;uniform vec3 toSun;
   varying float vInk;varying vec3 vWorld,vNrm;\n`+shader.fragmentShader
    .replace('void main() {',`// Four samples blended by position, nine up close where thin shadows would look jagged.
    float stillShade(sampler2D m,vec2 size,float bias,vec4 c){
@@ -74,6 +75,17 @@ export function cel(options,{ground=false,rim=false,wind=false}={}){
    #endif
    ${ground?`vec3 facing=abs(vNrm);vec2 at=facing.y>.6?vWorld.xz:facing.x>facing.z?vWorld.zy:vWorld.xy;
    vec3 wide=texture2D(brush,at*.11).rgb,fine=texture2D(brush,at*.47+.37).rgb;
+   ${street?`vec4 site=texture2D(plan,vWorld.xz/60.+.5);float far0=site.r*3.,soft0=fwidth(far0)+.006,zone=(site.b-.5)*4.,blur0=fwidth(zone)+.006;
+   float paved=smoothstep(0.,blur0,zone)*smoothstep(.8,.8+soft0,far0);
+   diffuseColor.rgb=mix(diffuseColor.rgb,texture2D(stones,vWorld.xz*.25).rgb,paved);
+   // Kerb stones around the houses and along the edge of the paving, with a dark joint.
+   float edge1=min(abs(zone)+step(far0,.8)*9.,abs(far0-.8)+step(zone,0.)*9.),line1=fwidth(edge1)+.004;
+   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.93,.8,.63),1.-smoothstep(.075,.075+line1,edge1));
+   diffuseColor.rgb*=1.-.45*smoothstep(.07-line1,.075,edge1)*(1.-smoothstep(.09,.09+line1,edge1));
+   float dirt=max(exp(-far0*4.5),exp(-site.a*1.5*6.)*.8);
+   diffuseColor.rgb*=1.-dirt*(.2+.42*wide.g);
+   float pool=smoothstep(.36,.5,site.g+(texture2D(brush,vWorld.xz*.23).r-.5)*1.5+(fine.r-.5)*.5)*smoothstep(.02,.2,site.g);
+   diffuseColor.rgb*=mix(vec3(1.),vec3(.5,.47,.55),pool);wet=step(.8,pool);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.2,.19,.27),wet*.75);`:''}
    if(pane+wet<.5&&vInk<.5){
     float tone=1.+(wide.r-.5)*.34+(fine.g-.5)*.3;
     if(facing.y<.6)tone-=smoothstep(.2,.62,fine.b)*.13;
@@ -96,12 +108,13 @@ export function cel(options,{ground=false,rim=false,wind=false}={}){
    if(pane+wet>.5&&vInk<.5){
     // Glass and water mirror a painted sky and catch the sun.
     vec3 n0=normalize(vNrm),eye0=normalize(cameraPosition-vWorld);
-    if(wet>.5){vec2 r=texture2D(brush,vWorld.xz*.35+time*vec2(.02,.013)).rg+texture2D(brush,vWorld.xz*.8-time*vec2(.03,.01)).rg-1.;n0=normalize(n0+vec3(r.x,0.,r.y)*.45);}
+    if(wet>.5){vec2 r=texture2D(brush,vWorld.xz*.35+time*vec2(.02,.013)).rg+texture2D(brush,vWorld.xz*.8-time*vec2(.03,.01)).rg-1.;n0=normalize(n0+vec3(r.x,0.,r.y)*${street?'.1':'.45'});}
     vec3 back=reflect(-eye0,n0);
     float cloud=smoothstep(.5,.62,texture2D(brush,back.xz/(abs(back.y)+.35)*.13+vWorld.xz*.004).r);
-    vec3 sky0=mix(vec3(.5,.68,.84),vec3(.1,.33,.7),smoothstep(-.1,.7,back.y));sky0=mix(sky0,vec3(.95,.95,1.),cloud*.55);
+    vec3 sky0=mix(vec3(.5,.68,.84),vec3(.1,.33,.7),smoothstep(-.1,.7,back.y));sky0=mix(sky0,vec3(.95,.95,1.),cloud*${street?'.2':'.55'});
+    ${street?'sky0*=vec3(.42,.55,.72);':''}
     float slant=pow(1.-max(dot(n0,eye0),0.),3.);
-    outgoingLight=mix(outgoingLight,sky0,wet>.5?.12+.6*slant:.14+.62*slant);
+    outgoingLight=mix(outgoingLight,sky0,wet>.5?${street?'.2+.55*slant':'.12+.6*slant'}:.14+.62*slant);
     outgoingLight+=vec3(1.,.86,.6)*(wet>.5?smoothstep(.93,.99,dot(back,toSun))*3.:smoothstep(.975,.992,dot(back,toSun))*5.);
    }
    if(vInk>.5)outgoingLight=abs(diffuseColor.rgb)*vec3(.16,.13,.24)+vec3(.006,.006,.022);
@@ -111,7 +124,7 @@ export function cel(options,{ground=false,rim=false,wind=false}={}){
    gl_FragColor.rgb=mix(gl_FragColor.rgb,mix(fogColor,vec3(1.,.8,.55),.75*pow(max(dot(ray,toSun),0.),4.)),thick);
    #endif`);
  };
- m.customProgramCacheKey=()=>'cel'+ground+rim+wind;
+ m.customProgramCacheKey=()=>'cel'+ground+rim+wind+!!street;
  return m;
 }
 // The shadow map must ignore the ink.

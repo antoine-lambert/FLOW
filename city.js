@@ -118,7 +118,7 @@ export function sight(x,s,y,cx,cs,cy){
    continue;
   }
   // Keep clear of awnings, unless the runner is already against the wall.
-  const r=inside(x,s,o,.55)?.28:.55;let a=0,b=1;
+  const r=Math.max(.28,Math.min(.55,Math.max(Math.abs(x-o.x)-o.w/2,Math.abs(s-o.s)-o.d/2)-.02));let a=0,b=1;
   for(const [p,q,lo,hi] of [[x,cx,o.x-o.w/2-r,o.x+o.w/2+r],[s,cs,o.s-o.d/2-r,o.s+o.d/2+r],[y,cy,o.y-r,o.y+o.h+r]]){
    const d=q-p;
    if(Math.abs(d)<1e-6){if(p<lo||p>hi)b=-1;continue}

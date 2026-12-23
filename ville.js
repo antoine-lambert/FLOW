@@ -1,9 +1,11 @@
 // Scenery of the old town: façades, roofs, containers, scaffolding and the staircase.
 import {cityObjects,summit} from './quartier.js';
 import {surface} from './city.js';
+import {facades} from './facade.js';
 const chalk=0xfff3d9,navy=0x283757,orange=0xff5425,terra=0xcd6344,sea=0x286070;
 const towers=cityObjects.filter(o=>o.kind==='tower'||o.kind==='stairs');
-export function dressCity({box,pole,orb,tree,palm,flush,rand,pick,trees,glass,wave}){
+export function dressCity({fine,nearby,box,pole,tile,orb,tree,palm,flush,rand,pick,trees,glass,wave,art}){
+ const F=facades({fine,box,pole,tile,orb,rand,pick,glass,art});let shops=0,plates=0;
  const walls=[0xffbd88,0xffe0b4,0xeb9c7e,0xffcf98,0xf08f79,0xf7d9b0],shutters=[0x399894,0x3d7680,0x6a87a9,0x478b9c,0x4f8a62];
  const covered=(x,s,y)=>towers.some(o=>Math.abs(x-o.x)<o.w/2&&Math.abs(s-o.s)<o.d/2&&y>o.y&&y<o.y+o.h);
  // The four sides of a block; "put" draws on one of them, i running along it.
@@ -36,30 +38,49 @@ export function dressCity({box,pole,orb,tree,palm,flush,rand,pick,trees,glass,wa
   const wall=walls[b.id%walls.length],shutter=shutters[b.id%shutters.length],top=b.y+b.h;
   box(b.x,b.y+b.h/2,b.s,b.w,b.h-.01,b.d,wall);
   if(!b.y)box(b.x,.16,b.s,b.w+.05,.32,b.d+.05,0xb98a78);
+  if(!b.y)box(b.x,.62,b.s,b.w+.035,.62,b.d+.035,F.shade(wall,.84));
+  if(b.h>5.5)box(b.x,b.y+2.86,b.s,b.w+.09,.09,b.d+.09,chalk);
   sides(b,side=>{
-   const {L,put,free}=side,used=marks(b,side),n=Math.floor((L-.6)/2.7);
+   const k=F.kit(side),{L,put,free}=side,used=marks(b,side),n=Math.floor((L-.6)/2.7),climbs=i=>used.some(u=>Math.abs(u-i)<1.45);
    const open=(i,y)=>free(i-.8,y)&&free(i+.8,y),clear=i=>used.every(u=>Math.abs(u-i)>1.6);
-   for(let k=0;k<n;k++){
-    const i=(k-(n-1)/2)*2.7;
-    const shop=!b.y&&b.h>3&&open(i,1.2);
-    if(shop&&clear(i)){
-     if((k+b.id)%3===0){put(i,1.08,.03,1.02,2.16,.08,shutter);put(i,2.2,.05,1.3,.14,.16,chalk);put(i+.32,1.05,.09,.07,.07,.05,0xffce6a)}
-     else if((k+b.id)%3===1){
-      put(i,1.22,.02,1.9,1.5,.07,glass(0x394765));put(i,.44,.05,2.1,.14,.2,chalk);
-      for(let j=0;j<7;j++){put(i+(j-3)*.31,2.42,.25,.31,.06,.5,j%2?chalk:b.id%2?0xf66c45:0x24968c);put(i+(j-3)*.31,2.3,.49,.31,.2,.04,j%2?chalk:b.id%2?0xf66c45:0x24968c)}
-     }else{put(i,1.55,.02,.9,1.1,.08,glass(0x394765));for(const j of [-1,1])put(i+j*.68,1.55,.03,.4,1.14,.1,shutter)}
+   // Corner stones, and rows of round tiles under the edge where nobody climbs.
+   for(const j of [-1,1])for(let y=b.y+.55,q=0;y<top-.35;y+=.42,q++){const w=q%2?.44:.27,i=j*(L/2-w/2);if(free(i,y)&&!climbs(i))put(i,y,.012,w,.3,.045,F.shade(wall,1.13))}
+   if(b.look!=='gravier')for(let i=-L/2+.14;i<L/2;i+=.3)if(free(i,top-.3)&&!climbs(i)){k.knob(i,top-.15,.08,.115,.2,terra);k.knob(i+.15,top-.3,.05,.1,.13,0xe58a62)}
+   if(b.look==='gravier')for(const [y,out,h] of [[top-.16,.07,.12],[top-.29,.035,.1]])for(let i=-L/2+.45;i<L/2;i+=.9)if(free(i,y)&&!climbs(i))put(i,y,out,.9,h,out*2,chalk);
+   for(let q=0;q<n;q++){
+    const i=(q-(n-1)/2)*2.7;
+    if(!b.y&&b.h>3&&open(i,1.2)&&clear(i)){
+     const what=(q+b.id)%3;
+     if(what===0)F.door(k,i,0,shutter);else if(what===1)F.shop(k,i,shops++%6,b.id%2?0xf66c45:0x24968c);else F.window(k,i,1.5,1.15,shutter);
     }
-    const from=b.y?.5:2.75,room=b.h-.35-from,rows=Math.max(1,Math.round(room/2.4)),span=room/rows,H=Math.min(1.6,span-.4);
+    const from=b.y?.5:2.75,room=b.h-.35-from,rows=Math.max(1,Math.round(room/2.4)),span=room/rows,H=Math.min(1.6,span-.55);
     if(b.h>3)for(let r=0;r<rows;r++){
      const y=b.y+from+(r+.5)*span;if(!open(i,y-H/2)||!open(i,y+H/2)||used.some(u=>Math.abs(u-i)<1.5&&top-y<2.4))continue;
-     put(i,y,.02,.95,H,.08,rand()<.18?0xffbe75:glass(0x394765));put(i,y,.07,.05,H,.04,0xffd5ac);
-     for(const j of [-1,1])put(i+j*.74,y,.03,.44,H+.04,.1,shutter);
-     put(i,y-H/2-.07,.07,1.4,.12,.22,chalk);
-     if(H>1.2&&rand()<.4){put(i,y-H/2+.06,.22,.95,.22,.28,terra);for(const j of [-.3,0,.3]){const [x,s]=side.at(i+j,.22);orb(x,y-H/2+.24,s,.34,.3,.34,pick([0x4d9a3f,0x3f8250,0xf66555]))}}
+     const {tall,shut}=F.window(k,i,y,H,shutter),drop=k.below(i,top);
+     // Nobody lets himself down a wall higher than 3.3 m: balconies are safe there.
+     if(tall&&!shut&&H>1.1&&drop>3.4&&rand()<.42)F.balcony(k,i,y-H/2-.02,shutter);
+     else if(tall&&!shut&&H>1&&rand()<.5)F.pots(k,i,y-H/2+.07,.9,.2);
     }
    }
+   // Between the openings.
+   for(let q=0;q<=n;q++){
+    const i=(q-n/2)*2.7,ground=surface(...side.at(i,.6),top),wallTop=top-ground;if(Math.abs(i)>L/2-.5||wallTop<2.6||!free(i,ground+1.5)||climbs(i))continue;
+    const luck=rand();
+    if(q===n&&n>1&&free(i,top-.5))F.pipe(k,i,ground+.12,top-.2);
+    else if(luck<.2)k.picture('affiche'+Math.floor(rand()*5),i,ground+1.55,.52,.69,.032,(rand()-.5)*.08);
+    else if(luck<.38&&wallTop>3.2)F.lantern(k,i,ground+2.7);
+    else if(luck<.5&&wallTop>3)F.flowers(k,i,ground,2.7);
+    else if(luck<.62)k.picture('lierre',i,ground+1.3,1.5,2.6,.034);
+    else if(luck<.72&&!ground&&plates<4)k.picture('plaque'+plates++,i,2.35,.66,.25,.034);
+   }
+   for(let q=0;q<L/3;q++){const i=(rand()-.5)*(L-1.6),y=b.y+1+rand()*(b.h-1.8);if(free(i-.6,y)&&free(i+.6,y))k.picture('enduit'+q%3,i,y,.9+rand()*.7,.65+rand()*.5,.01,(rand()-.5)*.5)}
+   weeds(b,k);
   });
   rim(b);roof(b);
+ }
+ function weeds(b,k){
+  if(b.y)return;
+  for(let i=-k.L/2+rand()*2;i<k.L/2-.3;i+=1.1+rand()*2.4)if(k.free(i,.3))k.picture('herbe'+(rand()<.5?0:1),i,.15,.62,.3,.05+rand()*.05);
  }
  function roof(b){
   const y=b.y+b.h,flat=(x,s,w,d,c,h=.012)=>box(x,y+h/2-.002,s,w,h,d,c);
@@ -91,12 +112,18 @@ export function dressCity({box,pole,orb,tree,palm,flush,rand,pick,trees,glass,wa
   box(b.x,b.y+b.h/2,b.s,b.w,b.h-.01,b.d,b.look==='belvedere'?0xffe0b4:0xf3b08c);
   if(!b.y)box(b.x,.12,b.s,b.w+.05,.24,b.d+.05,0xb98a78);
   sides(b,side=>{
-   const {L,put,free}=side,used=marks(b,side),n=Math.floor(L/2.3);
+   const {L,put,free}=side,used=marks(b,side),n=Math.floor(L/2.3),K=F.kit(side);let gap=true;
    for(let k=0;k<n;k++){
-    const i=(k-(n-1)/2)*2.3;if(!free(i-.6,b.y+.6)||!free(i+.6,b.y+.6)||used.some(u=>Math.abs(u-i)<1.25))continue;
-    put(i,b.y+.92,.02,1.25,1.4,.06,navy);put(i,b.y+1.68,.05,1.45,.12,.14,chalk);
-    for(const j of [-.36,0,.36])put(i+j,b.y+.42,.12,.3,.34,.26,pick([0xffb051,0xf66555,0x7cab4b]));
+    const i=(k-(n-1)/2)*2.3,r=.6,spring=b.y+b.h-1.08;if(!free(i-.6,b.y+.6)||!free(i+.6,b.y+.6)||used.some(u=>Math.abs(u-i)<1.25))continue;
+    if(Math.abs(i-L/2+1.1)<1.5)gap=false;
+    put(i,b.y+spring/2-b.y/2,-.01,r*2,spring-b.y,.08,navy);F.arch(K,i,spring,r,navy);
+    for(const j of [-1,1]){put(i+j*(r+.1),(b.y+spring)/2,.045,.2,spring-b.y,.12,chalk);put(i+j*(r+.1),spring,.06,.27,.09,.16,0xffe2b0)}
+    if(b.look==='belvedere')continue;
+    put(i,b.y+.36,.2,1.12,.07,.4,0xa9693f);
+    for(const j of [-.36,0,.36]){const c=pick([0xffb051,0xf66555,0x7cab4b,0xd8486a]);K.small(i+j,b.y+.47,.2,.33,.17,.34,0xd99a5c);for(const q of [-.08,.08])K.bud(i+j+q,b.y+.58,.2+(rand()-.5)*.1,.08,c)}
    }
+   weeds(b,K);
+   {const i=L/2-1.1;if(gap&&!b.y&&free(i,1)&&free(i-.5,1)&&used.every(u=>Math.abs(u-i)>1.2))K.picture('tag'+b.id%2,i,.95,1.3,.93,.03)   }
   });
   rim(b);roof(b);
  }
@@ -108,7 +135,7 @@ export function dressCity({box,pole,orb,tree,palm,flush,rand,pick,trees,glass,wa
    if(end&&free(0,y)){for(const j of [-1,1]){put(j*L*.24,y,0,L*.42,b.h-.4,.05,shade);put(j*.17,y,.05,.05,b.h-.3,.05,chalk)}}
    else for(let i=-L/2+.3;i<L/2-.2;i+=.46)if(free(i,y))put(i,y,-.01,.2,b.h-.3,.06,shade);
    for(const j of [-1,1])if(free(j*(L/2-.1),y))put(j*(L/2-.06),y,-.01,.13,b.h-.02,.08,shade);
-   marks(b,side);
+   if(!end&&!marks(b,side).length&&L>5&&free(0,y)&&free(-1.5,y)&&free(1.5,y))F.kit(side).picture('cargo'+b.id%2,0,y,2.6,1.75,.03);else if(end)marks(b,side);
   });
   rim(b,shade);box(b.x,b.y+b.h,b.s,b.w-.36,.012,b.d-.36,c);
   for(let i=-b.d/2+.5;i<b.d/2-.3;i+=.6)long&&box(b.x,b.y+b.h+.004,b.s+i,b.w-.4,.014,.1,shade);
@@ -141,7 +168,8 @@ export function dressCity({box,pole,orb,tree,palm,flush,rand,pick,trees,glass,wa
  }
  for(const b of towers){
   ({conteneur:container,echafaudage:scaffold,passerelle:bridge,escalier:stairs,halle:hall,belvedere:hall})[b.look]?.(b)??(['conteneur','echafaudage','passerelle','escalier','halle','belvedere'].includes(b.look)||house(b));
-  if(b.id%4===3)flush();
+  nearby(b.x,b.y+b.h/2,b.s,Math.max(b.w,b.d)/2+17);
+  if(b.id%2)flush();
  }
  flush();
  for(const b of cityObjects.filter(o=>o.kind==='post')){
@@ -172,6 +200,15 @@ export function dressCity({box,pole,orb,tree,palm,flush,rand,pick,trees,glass,wa
  // Crates, planters and a mural to break the long walls.
  const crate=(x,s,y=0,k=.6)=>{box(x,y+k/2,s,k,k,k,0xd99a5c);box(x,y+k/2,s,k+.03,.08,k+.03,0xa9693f)};
  crate(17.6,-19.3);crate(17.7,-18.6,0,.5);crate(-7.6,-8.3);crate(6.6,-3.4);crate(6.6,-2.7,0,.5);
+ // Life of the ground: covers, drains, cracks, leaves, a hopscotch.
+ if(art){
+  for(const [x,s] of [[8.5,-1.6],[8.1,12.4],[-7,8],[-13.5,19.2],[3,-15.2],[-15,-14],[22.9,1.2]])art.ground('regard',x,.008,s,.82,.82,x);
+  for(const [x,s,a] of [[9.72,6.6,1.571],[7.3,17.2,1.571],[-5.4,-.6,1.571],[-10,18.4,0],[-12,-12.6,0],[4,-13.75,0]])art.ground('grille',x,.009,s,.55,.55,a);
+  for(let i=0;i<26;i++)art.ground('fente',rand()*52-26,.007,-29+rand()*16,1.6+rand()*1.6,1.1+rand(),rand()*6);
+  for(const [x,s] of [[-21,-25],[-13,-25],[-26,-19],[-20.5,-12.5],[6.6,3],[-6,11],[9.4,17],[-19,21],[12,-13.5]])for(let k=0;k<3;k++)art.ground('feuilles',x+(rand()-.5)*2.6,.01,s+(rand()-.5)*2.4,.9,.8,rand()*6);
+  art.wall('fresque',12.98,1.42,.3,2.95,2.03,-1,0);
+  art.ground('marelle',-3.6,.011,-15.6,3.4,1.56,.35);
+ }
  // The flag that marks the summit.
  pole(-26.3,summit.y+2,-8.3,.1,4,.1,navy);orb(-26.3,summit.y+4.05,-8.3,.22,.22,.22,0xffce6a);
  wave(a=>Math.max(0,a+26.3)*.09);
