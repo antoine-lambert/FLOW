@@ -100,7 +100,7 @@ export function cobbles(g,w,rand){
 }
 // Plan of the ground, 60 m wide: distance to the walls, puddles, paved zone, distance to small obstacles.
 export function groundPlan(objects,puddles,zone){
- const n=512,data=new Uint8Array(n*n*4),low=objects.filter(o=>!o.y&&o.kind!=='gate'&&o.kind!=='rail'),big=low.filter(o=>o.kind==='tower'||o.kind==='stairs'),small=low.filter(o=>!big.includes(o));
+ const n=512,data=new Uint8Array(n*n*4),low=objects.filter(o=>!o.y&&o.kind!=='gate'&&o.kind!=='rail'&&o.look!=='terrasse'),big=low.filter(o=>o.kind==='tower'||o.kind==='stairs'),small=low.filter(o=>!big.includes(o));
  const away=(list,x,s,best)=>{for(const o of list){const a=Math.abs(x-o.x)-o.w/2,b=Math.abs(s-o.s)-o.d/2;if(a>best||b>best)continue;best=Math.min(best,Math.hypot(Math.max(a,0),Math.max(b,0)))}return best};
  for(let j=0,k=0;j<n;j++)for(let i=0;i<n;i++,k+=4){
   const x=(i+.5)*60/n-30,s=30-(j+.5)*60/n;let wet=0;

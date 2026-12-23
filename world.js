@@ -64,6 +64,8 @@ export function makeWorld(scene,gpu=true,sunWay){
  function box(...a){add(cube,...a)}
  function pole(...a){add(cyl,...a)}
  function orb(...a){add(ball,...a)}
+ // A ready-made model with its own colours.
+ function serve(model,x,y,s,size,ry=0){parts.push(model.clone().applyMatrix4(m.compose(v.set(x,y+lift,-s),q.setFromEuler(e.set(0,ry,0)),scale.setScalar(size))))}
  function flush(cast=true,receive=true,material=normal){
   if(!parts.length)return;if(gpu&&parts.some(p=>p.attributes.sway))material=windy;
   const g=mergeGeometries(parts);group=new T.Mesh(g,material);group.castShadow=cast;group.receiveShadow=receive;if(gpu&&cast)group.customDepthMaterial=celDepth;scene.add(group);group.matrixAutoUpdate=false;parts=[];return group;
@@ -214,7 +216,7 @@ export function makeWorld(scene,gpu=true,sunWay){
  }
  lift=0;
  if(city)drawn=[.05,.3,.9];
- if(city){const art=gpu?pictures(scene):null;dressCity({fine,nearby,box,pole,tile:(...a)=>add(tube,...a),orb,tree,palm,flush,rand,pick,trees,glass,wave:f=>sway=f,art});art?.finish()}
+ if(city){const art=gpu?pictures(scene):null;dressCity({shape:add,serve,fine,nearby,box,pole,tile:(...a)=>add(tube,...a),orb,tree,palm,flush,rand,pick,trees,glass,wave:f=>sway=f,art});art?.finish()}
  crisp=false;
  // Waterfront buildings, shutters, wrought iron balconies and rooftop furniture.
  const roofs=[0xce6741,0xc05131,0xb74b32,0xda7550],walls=[0xffbd88,0xffe6c6,0xeb9c7e,0xffcf98,0xf08f79,0xffeace,0xffbf84];

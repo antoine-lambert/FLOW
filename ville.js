@@ -2,9 +2,10 @@
 import {cityObjects,summit} from './quartier.js';
 import {surface} from './city.js';
 import {facades} from './facade.js';
+import {dressTerraces,cart,food} from './terrasse.js';
 const chalk=0xfff3d9,navy=0x283757,orange=0xff5425,terra=0xcd6344,sea=0x286070;
 const towers=cityObjects.filter(o=>o.kind==='tower'||o.kind==='stairs');
-export function dressCity({fine,nearby,box,pole,tile,orb,tree,palm,flush,rand,pick,trees,glass,wave,art}){
+export function dressCity({shape,serve,fine,nearby,box,pole,tile,orb,tree,palm,flush,rand,pick,trees,glass,wave,art}){
  const F=facades({fine,box,pole,tile,orb,rand,pick,glass,art});let shops=0,plates=0;
  const walls=[0xffbd88,0xffe0b4,0xeb9c7e,0xffcf98,0xf08f79,0xf7d9b0],shutters=[0x399894,0x3d7680,0x6a87a9,0x478b9c,0x4f8a62];
  const covered=(x,s,y)=>towers.some(o=>Math.abs(x-o.x)<o.w/2&&Math.abs(s-o.s)<o.d/2&&y>o.y&&y<o.y+o.h);
@@ -120,7 +121,8 @@ export function dressCity({fine,nearby,box,pole,tile,orb,tree,palm,flush,rand,pi
     for(const j of [-1,1]){put(i+j*(r+.1),(b.y+spring)/2,.045,.2,spring-b.y,.12,chalk);put(i+j*(r+.1),spring,.06,.27,.09,.16,0xffe2b0)}
     if(b.look==='belvedere')continue;
     put(i,b.y+.36,.2,1.12,.07,.4,0xa9693f);
-    for(const j of [-.36,0,.36]){const c=pick([0xffb051,0xf66555,0x7cab4b,0xd8486a]);K.small(i+j,b.y+.47,.2,.33,.17,.34,0xd99a5c);for(const q of [-.08,.08])K.bud(i+j+q,b.y+.58,.2+(rand()-.5)*.1,.08,c)}
+    for(const j of [-.36,0,.36]){const c=pick([0xffb051,0xf66555,0x7cab4b,0xd8486a]);K.small(i+j,b.y+.47,.2,.33,.17,.34,0xd99a5c);
+     const [x,s]=side.at(i+j,.2),what=pick(['pomme','citron','tomate','poire','chou','ananas','pain']),big=what==='chou'||what==='pain'||what==='ananas';for(const q of big?[0]:[-.08,.02,.1])fine(serve)(food(what),x+(side.onX?(rand()-.5)*.14:q),b.y+.55,s+(side.onX?q:(rand()-.5)*.14),big?.5:.62,rand()*6)}
    }
    weeds(b,K);
    {const i=L/2-1.1;if(gap&&!b.y&&free(i,1)&&free(i-.5,1)&&used.every(u=>Math.abs(u-i)>1.2))K.picture('tag'+b.id%2,i,.95,1.3,.93,.03)   }
@@ -183,10 +185,12 @@ export function dressCity({fine,nearby,box,pole,tile,orb,tree,palm,flush,rand,pi
    box(x,y+h/2,s,w,h,d,0xf3b08c);box(x,y+h,s,w+.18,.14,d+.18,chalk);for(const k of [-1,1])pole(x+k*w*.23,y+h+.27,s,.24,.42,.24,0xb65737);
   }else if(b.look==='clim'){
    box(x,y+h/2+.05,s,w,h-.1,d,0xeee7d9);for(let i=0;i<5;i++)box(x,y+.28+i*.15,s,w+.03,.06,d-.2,0x738288);pole(x,y+h+.03,s,.6,.06,.6,navy);
-  }else{
+  }else if(b.look==='glacier')cart({box,pole,shape,serve,art},b);
+  else if(b.look!=='terrasse'){
    pole(x,y+h/2,s,.11,h,.11,navy);box(x,y+.12,s,.34,.24,.34,navy);box(x,y+h+.16,s,.34,.42,.34,0xffe08a);box(x,y+h+.4,s,.44,.09,.44,navy);
   }
  }
+ dressTerraces({box,pole,shape,serve,rand,pick,art});
  // Washing lines and bunting across the alleys, below the jumps.
  const cloth=[0xffffff,0xf66c45,0x5aa7d6,0xffce6a,0xf3b0a0];
  flush();

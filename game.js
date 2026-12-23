@@ -13,6 +13,7 @@ import {haze,light,sunWay as sunCel,bakedLight,celDepth} from './cel.js';
 import {loadLight} from './lumiere.js';
 import {makeImage} from './image.js';
 import {makeLife} from './vie.js';
+import {makeCrowd} from './foule.js';
 const $=id=>document.getElementById(id);
 const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(x,b)),lerp=(x,y,k)=>x+(y-x)*k,exp=(a,dt)=>1-Math.exp(-a*dt),ease=x=>clamp(x)**2*(3-2*clamp(x));
 const scene=new T.Scene(),camera=new T.PerspectiveCamera(57,1,.085,465);
@@ -27,7 +28,7 @@ sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);Object.assign(sun.shadow.c
 scene.add(sun,sun.target);
 const environment=makeWorld(scene,!!gl,sunWay);
 if(gl)stillShadows();
-const before0=new Set(scene.children),pose=athlete(scene,!!gl),image=gl&&makeImage(renderer,sunWay),life=gl&&makeLife(scene,city?'ville':'place'),effects=gl&&makeEffects(scene);
+const before0=new Set(scene.children),pose=athlete(scene,!!gl),image=gl&&makeImage(renderer,sunWay),life=gl&&makeLife(scene,city?'ville':'place'),effects=gl&&makeEffects(scene),crowd=gl&&makeCrowd(scene);
 if(gl)loadLight(city?'ville':'place').then(d=>d&&bakedLight(d)).catch(()=>{});
 // The scenery never moves: its shadows are drawn once, for the whole level, at start.
 function stillShadows(){
@@ -297,6 +298,7 @@ function draw(dt){
  }
  if(gl){
   effects.update({p,y,t,dt,camera,next,race:game.race,flow:game.flow,ghostRunner:ghost&&game.race.on&&!ghost.g.race.done?ghost.to(game.race.t):null});
+  crowd.update(p,t,dt,camera);
   light.time.value=t;if(life.update(p,t,dt,camera))audio.wings();
   castHero(p.x,y,-p.s);
   image?image.render(scene,camera,clamp((p.v-6.8)/2.2)*(1-sideMix)*.8):renderer.render(scene,camera);
