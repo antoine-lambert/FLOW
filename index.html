@@ -132,7 +132,7 @@ nav button{font-weight:700;background:#162535ba;border-radius:30px;padding:14px 
 <div id="compare" hidden><button id="speed" aria-pressed="false" aria-label="Activer le ralenti">× 1</button><button id="version">Rejouer en V4</button></div>
 <button id="auto" aria-label="Course automatique" aria-pressed="false"><svg viewBox="0 0 40 40" fill="none" stroke="white" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"><circle fill="white" stroke="none" cx="26" cy="5.9" r="4.3"/><path d="M6 17L13 11L22 13L16 23L24 27L21 37M22 13L27 20L36 16M16 23L10 30L3 30"/></svg><span>AUTO</span></button>
 </main>
-<div id="veil" hidden><section><div id="kicker">FLOW &nbsp; / &nbsp; RIVIERA</div><h1 id="title">PAUSE</h1><div id="info"></div><nav><button id="resume">Reprendre</button><button id="again">Recommencer</button><button id="quit" hidden>Quitter la course</button><button id="other"></button></nav><button id="sound">Son activé</button></section></div>
+<div id="veil" hidden><section><div id="kicker">FLOW &nbsp; / &nbsp; RIVIERA</div><h1 id="title">PAUSE</h1><div id="info"></div><nav><button id="resume">Reprendre</button><button id="again">Recommencer</button><button id="course">Course chronométrée</button><button id="quit" hidden>Quitter la course</button><button id="other"></button></nav><button id="sound">Son activé</button></section></div>
 <div id="book" hidden role="dialog" aria-modal="true" aria-label="Carnet de figures">
 <div id="sheet"><header><button class="round" id="close" aria-label="Fermer">×</button><h2>Carnet de figures</h2><div id="bookCount"></div>
 <div id="search"><select id="filter" aria-label="Afficher les figures"><option value="live">Jouables</option><option value="new">À découvrir</option><option value="ideas">Pistes futures</option></select><input id="query" type="search" placeholder="Rechercher" aria-label="Rechercher une figure"></div></header>
@@ -144,5 +144,6 @@ nav button{font-weight:700;background:#162535ba;border-radius:30px;padding:14px 
 <a target="_blank" rel="noopener" href="https://pkfr.world/tutorials/">PKFR · Répertoire de mouvements</a>
 <a target="_blank" rel="noopener" href="https://www.sgf.sk/userfiles/file/Sekcie/parkour/Dokumenty/Table%20of%20tricks%20.pdf">SGF · Répertoire technique</a></details></div>
 </div></div>
-<script type="module" src="game.js"></script>
+<script type="importmap">{"imports":{"./arena.js":"./arena.js?v=5f71c19","./body.js":"./body.js?v=5f71c19","./book.js":"./book.js?v=5f71c19","./cel.js":"./cel.js?v=5f71c19","./city.js":"./city.js?v=5f71c19","./control.js":"./control.js?v=5f71c19","./course.js":"./course.js?v=5f71c19","./effets.js":"./effets.js?v=5f71c19","./game.js":"./game.js?v=5f71c19","./image.js":"./image.js?v=5f71c19","./lumiere.js":"./lumiere.js?v=5f71c19","./merge.js":"./merge.js?v=5f71c19","./motion.js":"./motion.js?v=5f71c19","./quartier.js":"./quartier.js?v=5f71c19","./runner.js":"./runner.js?v=5f71c19","./soft.js":"./soft.js?v=5f71c19","./three.core.min.js":"./three.core.min.js?v=5f71c19","./three.module.min.js":"./three.module.min.js?v=5f71c19","./vie.js":"./vie.js?v=5f71c19","./ville.js":"./ville.js?v=5f71c19","./world.js":"./world.js?v=5f71c19"}}</script>
+<script type="module" src="game.js?v=5f71c19"></script>
 </body></html>

@@ -94,9 +94,12 @@ for(const id of ['level','other']){
 }
 if(city){$('place').textContent='VIEILLE VILLE';$('tip').textContent='Rejoins le drapeau : stick ou AUTO';$('place').style.letterSpacing='.08em';$('kicker').innerHTML='FLOW &nbsp; / &nbsp; VIEILLE VILLE';document.title='FLOW — Vieille ville'}
 $('go').textContent='Course chronométrée';
-$('go').onclick=()=>{unlock();if(city)race();else location.href=location.pathname+'?niveau=ville#course'};
-function race(){racing=true;reset()}
-function free(){racing=false;reset()}
+$('go').onclick=$('course').onclick=()=>{unlock();if(city)race();else location.href=location.pathname+'?niveau=ville#course'};
+// The address follows the mode, so that a link to the race also works in a page already open.
+const mark=hash=>history.replaceState(null,'',location.pathname+location.search+hash);
+function race(){racing=true;mark('#course');reset()}
+function free(){racing=false;mark('');reset()}
+addEventListener('hashchange',()=>{if(location.hash==='#course'&&city)race()});
 let top=false;
 function badge(){$('meters').textContent=seen.size+' / '+count}
 function renderControls(){
@@ -133,7 +136,7 @@ function release(){
 function reset(){
  game=start(modern||racing,racing);p=game.p;record=[];pressed=false;slowly=0;ghost=racing&&best?ghostOf(best.frames):null;effects&&effects.clear();release();setAuto(false);paused=false;sideMix=heading=camY=camS=moveTime=tilt=waitLook=0;
  $('hud').hidden=false;$('veil').hidden=true;$('tip').style.opacity=1;$('level').hidden=$('go').hidden=racing;top=false;
- $('race').hidden=$('way').hidden=!racing;$('clock').hidden=$('auto').hidden=racing;$('quit').hidden=!racing;$('again').hidden=$('resume').hidden=false;$('title').textContent='PAUSE';$('resume').textContent='Reprendre';
+ $('race').hidden=$('way').hidden=!racing;$('clock').hidden=$('auto').hidden=racing;$('quit').hidden=!racing;$('course').hidden=racing;$('again').hidden=$('resume').hidden=false;$('title').textContent='PAUSE';$('resume').textContent='Reprendre';
  if(racing){$('time').textContent='0:00,00';$('split').textContent=best?'Record '+clock(best.time):'Or '+clock(medals[0][1]);$('tip').textContent='Touche FLOW quand l’anneau se ferme'}
  badge();updateHUD();
 }
