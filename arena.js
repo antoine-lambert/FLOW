@@ -24,16 +24,16 @@ export function ray(x,s,dx,ds,b,pad=0){
  if(a>end||end<.001)return null;
  return {a,end,axis:tx>tz?'x':'s',b};
 }
-export function findObstacle(p,dx,ds){
+export function findObstacle(p,dx,ds,range=4.5){
  if(p.top){
   const hit=ray(p.x,p.s,dx,ds,p.top);
   return {a:hit?.end??0,b:p.top,drop:true,trigger:.58};
  }
  let pick=null;
  for(const b of objects){
-  if(Math.abs(p.x-b.x)>7||Math.abs(p.s-b.s)>7)continue;
+  if(Math.abs(p.x-b.x)>range+2.5||Math.abs(p.s-b.s)>range+2.5)continue;
   const hit=ray(p.x,p.s,dx,ds,b);
-  if(!hit||hit.a<-.04||hit.a>4.5||pick&&hit.a>pick.a)continue;
+  if(!hit||hit.a<-.04||hit.a>range||pick&&hit.a>pick.a)continue;
   pick={...hit,trigger:reachOf(b,p,dx,ds)};
  }
  return pick;
@@ -97,7 +97,7 @@ export function plan(p,hit){
    if(o&&o.a>0)reach=Math.min(reach,o.a-point-.48,p.modern?Math.max(1.8,o.a-point-.95):9);
   }
   tx=clamp(X+dx*(point+reach),-limit,limit);ts=clamp(S+ds*(point+reach),-limit,limit);
-  duration={soft:.72,dropflip:.92}[type]??(p.modern?1.14:.93);
+  duration={soft:.72,dropflip:.83}[type]??(p.modern?1.14:.93);
  }else{
   const side=cross?Math.sign(ds||1):Math.sign(dx||1);
   const width=cross?b.d:b.w;
@@ -131,7 +131,9 @@ export function plan(p,hit){
  const entry=p.v,pace=clamp(entry/7.95,0,1);
  if(type!=='soft')duration*=1+.34*(1-pace);
  duration=Math.max(duration,length/9.3);
- return {type,target:b,entry,exit:Math.max(1.7,entry*(type==='climb'?p.modern?.58:.76:type==='drop'?p.modern?.8:.88:type==='soft'?.55:type==='dropflip'?.82:.985)),pace,
+ // Somersaults keep the speed of the run instead of hanging in the air.
+ if(p.modern&&['flip','sideflip','twist','gainer'].includes(type))duration=clamp(length/entry,.64,.76);
+ return {type,target:b,entry,exit:Math.max(1.7,entry*(type==='climb'?p.modern?.58:.76:type==='drop'?p.modern?.8:.88:type==='soft'?.55:type==='dropflip'?.9:.985)),pace,
   b:{y:p.floor,h:b.h,s:point,type,down:!!hit.drop},x:X,s:S,dx:ax,ds:az,yaw:Math.atan2(ax,az),from:p.yaw,
   side:wall?wall.onX?Math.sign(wall.n*wall.t):-Math.sign(wall.n*wall.t):(cross?dx:-ds)>.01?-1:1,wall,down:!!hit.drop,tx,ts,length,duration,t:0,modern:p.modern};
 }

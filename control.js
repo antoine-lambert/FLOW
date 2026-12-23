@@ -29,7 +29,7 @@ export function travel(p,dt,drive,angle,auto){
   }
   const diff=wrap(angle-p.yaw);
   if(drive>.01)p.yaw+=clamp(diff*ease(13*dt),-dt*7.7,dt*7.7);
-  const desired=drive*7.95*(1-.82*clamp((Math.abs(diff)-.69)/1.8,0,1));
+  const desired=drive*7.95*(p.gain??1)*(1-.82*clamp((Math.abs(diff)-.69)/1.8,0,1));
   p.v+=(desired-p.v)*ease(dt*(p.v>desired?9.8:4.85));
   if(p.v<.04&&!drive)p.v=0;
   let dx=Math.sin(p.yaw),ds=Math.cos(p.yaw);

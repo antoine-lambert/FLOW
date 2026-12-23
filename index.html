@@ -42,8 +42,6 @@ h1{font-size:clamp(38px,9vmin,70px);letter-spacing:-.06em;line-height:1;font-wei
 nav{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
 nav button{font-weight:700;background:#162535ba;border-radius:30px;padding:14px 21px}
 #resume{background:#f64b12}
-#level{position:absolute;left:max(var(--edge),env(safe-area-inset-left));top:calc(var(--safeT) + clamp(53px,6.6vw,78px) + clamp(74px,14vmin,107px) + 9px);background:#c64721;border:1px solid #fff9;border-radius:22px;padding:9px 13px;font-size:13px;font-weight:700}
-@media(max-height:460px){#level{top:139px;padding:7px 12px}}
 #sound{margin:12px auto;font-size:14px;padding:10px}
 [hidden]{display:none!important}
 @media (max-width:620px){#tip,#move{bottom:calc(var(--safeB) + 138px)}#tools{gap:7px}.round{width:39px;height:39px}#tip{font-size:13px}#clock{min-width:80px}#track{width:85px}#brand{width:90px}#place{font-size:9px}}
@@ -85,6 +83,32 @@ nav button{font-weight:700;background:#162535ba;border-radius:30px;padding:14px 
 #compare #speed[aria-pressed=true]{background:#c64721}
 @media(min-aspect-ratio:6/5){#compare{flex-direction:row;right:calc(max(var(--edge),env(safe-area-inset-right)) + 103px);top:calc(var(--safeT) + 56px)}}
 @media(max-height:460px) and (min-aspect-ratio:6/5){#compare{top:calc(var(--safeT) + 50px)}#compare button{min-height:36px}}
+</style>
+<style>
+#time{font-size:clamp(21px,2.5vw,30px);line-height:1;text-shadow:0 2px 6px #1b1230a0}
+#race{position:absolute;top:var(--safeT);left:50%;transform:translateX(-50%);text-align:center;background:#231e36d9;border:1px solid #fff6;border-radius:20px;padding:8px 17px 7px;min-width:132px}
+#split{display:block;font-size:11px;font-weight:700;margin-top:4px;color:#ffbe80;letter-spacing:.04em}
+#way{position:absolute;top:calc(var(--safeT) + 66px);left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:7px;font-size:13px;font-weight:800}
+#way svg{width:27px;height:27px;filter:drop-shadow(0 2px 3px #0006)}
+#flow{position:absolute;left:50%;bottom:calc(var(--safeB) + 2px);transform:translateX(-50%);width:min(230px,38vw);height:9px;border-radius:9px;background:#1a143099;border:1px solid #ffffff70;transition:opacity .4s}
+#flow i{display:block;height:100%;border-radius:9px;transform-origin:0 0;background:linear-gradient(90deg,#ff5724,#ffb43a 70%,#fff2b0)}
+#flow b{position:absolute;right:-34px;top:-8px;font-size:18px;font-style:italic;font-weight:1000}
+#grade{position:absolute;left:31%;top:42%;transform:translate(-50%,-50%);font-weight:1000;font-style:italic;font-size:clamp(20px,3.4vw,34px);letter-spacing:-.03em;opacity:0;white-space:nowrap;text-shadow:0 2px 8px #1b1230b0}
+#grade.on{animation:pop .75s ease-out}
+@keyframes pop{0%{opacity:0;transform:translate(-50%,-50%) scale(.6)}14%{opacity:1;transform:translate(-50%,-50%) scale(1.16)}30%{transform:translate(-50%,-50%) scale(1)}70%{opacity:1}100%{opacity:0;transform:translate(-50%,-85%) scale(1)}}
+#act{position:absolute;right:max(calc(var(--edge) + 6px),env(safe-area-inset-right));bottom:calc(var(--safeB) + 12px);width:clamp(92px,21vmin,128px);aspect-ratio:1;border-radius:50%;background:#251e39a8;box-shadow:0 2px 10px #14263324;touch-action:none}
+#act:active,#act.hit{background:#ff5724e8}
+#act svg{position:absolute;inset:0;overflow:visible}
+#act span{font-weight:1000;font-style:italic;font-size:17px;letter-spacing:.02em}
+#near{transform-origin:50% 50%;opacity:0}
+#auto{width:58px!important;right:max(calc(var(--edge) + 6px),env(safe-area-inset-right));bottom:calc(var(--safeB) + 24px + clamp(92px,21vmin,128px))}
+#auto span{font-size:8.5px}
+#tip,#move{bottom:calc(var(--safeB) + 24px)!important}
+#go,#level{position:absolute;left:max(var(--edge),env(safe-area-inset-left));border:1px solid #fff9;border-radius:22px;padding:9px 13px;font-size:13px;font-weight:700}
+#go{background:#e24a18;top:calc(var(--safeT) + clamp(53px,6.6vw,78px) + clamp(74px,14vmin,107px) + 9px)}
+#level{background:#241c36da;top:calc(var(--safeT) + clamp(53px,6.6vw,78px) + clamp(74px,14vmin,107px) + 52px)}
+@media(max-height:460px){#go{top:137px;padding:7px 12px}#level{top:173px;padding:7px 12px}}
+@media(max-width:620px){#tip,#move{bottom:calc(var(--safeB) + 152px)!important}#flow{bottom:calc(var(--safeB) + 138px);width:46vw}#grade{left:50%;top:31%}}
 </style></head>
 <body>
 <canvas id="view" aria-label="Parcours de parkour à la troisième personne"></canvas>
@@ -93,7 +117,11 @@ nav button{font-weight:700;background:#162535ba;border-radius:30px;padding:14px 
 <path d="M0 0H35V9H12V16H31V25H12V39H0Z M38 0H50V29H69V39H38Z M83 0H101Q111 0 111 10V29Q111 39 101 39H83Q73 39 73 29V10Q73 0 83 0 M87 9Q85 9 85 12V27Q85 30 88 30H96Q99 30 99 27V12Q99 9 96 9Z M114 0H126L128 23L135 5H144L148 23L153 0H165L154 39H142L138 22L131 39H118Z"/></g></svg><div id="place">RIVIERA</div></div>
 <button id="clock" aria-label="Carnet de figures"><b>FIGURES</b><span id="meters">0 / 21</span></button>
 <svg id="map" viewBox="-32 -32 64 64" aria-label="Plan de la place"></svg>
-<button id="level"></button>
+<button id="go"></button><button id="level"></button>
+<div id="race" hidden><b id="time">0:00,00</b><span id="split"></span></div>
+<div id="way" hidden><svg viewBox="0 0 24 24"><path d="M12 2L20 20L12 15.5L4 20Z" fill="#ffb43a" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/></svg><span></span></div>
+<div id="flow"><i></i><b></b></div><div id="grade"></div>
+<button id="act" aria-label="Appuyer au bon moment"><svg viewBox="0 0 100 100" fill="none"><circle id="near" cx="50" cy="50" r="46" stroke="#fff" stroke-width="3"/><circle cx="50" cy="50" r="34" stroke="#ffffff90" stroke-width="2"/></svg><span>FLOW</span></button>
 <div id="tools">
 <button id="restart" class="round" aria-label="Recommencer" title="Recommencer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10a8.3 8.3 0 1 1 1.4 7M4 4v6h6"/></svg></button>
 <button id="pause" class="round" aria-label="Pause" title="Pause"><svg viewBox="0 0 24 24" fill="white"><rect x="5" y="4" width="5" height="16" rx="1"/><rect x="14" y="4" width="5" height="16" rx="1"/></svg></button>
@@ -104,7 +132,7 @@ nav button{font-weight:700;background:#162535ba;border-radius:30px;padding:14px 
 <div id="compare" hidden><button id="speed" aria-pressed="false" aria-label="Activer le ralenti">× 1</button><button id="version">Rejouer en V4</button></div>
 <button id="auto" aria-label="Course automatique" aria-pressed="false"><svg viewBox="0 0 40 40" fill="none" stroke="white" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"><circle fill="white" stroke="none" cx="26" cy="5.9" r="4.3"/><path d="M6 17L13 11L22 13L16 23L24 27L21 37M22 13L27 20L36 16M16 23L10 30L3 30"/></svg><span>AUTO</span></button>
 </main>
-<div id="veil" hidden><section><div id="kicker">FLOW &nbsp; / &nbsp; RIVIERA</div><h1 id="title">PAUSE</h1><div id="info"></div><nav><button id="resume">Reprendre</button><button id="again">Recommencer</button><button id="other"></button></nav><button id="sound">Son activé</button></section></div>
+<div id="veil" hidden><section><div id="kicker">FLOW &nbsp; / &nbsp; RIVIERA</div><h1 id="title">PAUSE</h1><div id="info"></div><nav><button id="resume">Reprendre</button><button id="again">Recommencer</button><button id="quit" hidden>Quitter la course</button><button id="other"></button></nav><button id="sound">Son activé</button></section></div>
 <div id="book" hidden role="dialog" aria-modal="true" aria-label="Carnet de figures">
 <div id="sheet"><header><button class="round" id="close" aria-label="Fermer">×</button><h2>Carnet de figures</h2><div id="bookCount"></div>
 <div id="search"><select id="filter" aria-label="Afficher les figures"><option value="live">Jouables</option><option value="new">À découvrir</option><option value="ideas">Pistes futures</option></select><input id="query" type="search" placeholder="Rechercher" aria-label="Rechercher une figure"></div></header>

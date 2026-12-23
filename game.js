@@ -4,7 +4,8 @@ import {makeWorld} from './world.js';
 import {objects,wrap,city} from './arena.js';
 import {summit} from './quartier.js';
 import {sight} from './city.js';
-import {spawn,travel} from './control.js';
+import {start,tick,ahead as nextMove,round,pack,ghostOf,gates,medals,clock,version} from './course.js';
+import {makeEffects} from './effets.js';
 import {figures,notebook} from './book.js';
 import {athlete} from './runner.js';
 import {haze,light,sunWay as sunCel,bakedLight,celDepth} from './cel.js';
@@ -25,7 +26,7 @@ sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);Object.assign(sun.shadow.c
 scene.add(sun,sun.target);
 const environment=makeWorld(scene,!!gl,sunWay);
 if(gl)stillShadows();
-const before0=new Set(scene.children),pose=athlete(scene,!!gl),image=gl&&makeImage(renderer,sunWay),life=gl&&makeLife(scene,city?'ville':'place');
+const before0=new Set(scene.children),pose=athlete(scene,!!gl),image=gl&&makeImage(renderer,sunWay),life=gl&&makeLife(scene,city?'ville':'place'),effects=gl&&makeEffects(scene);
 if(gl)loadLight(city?'ville':'place').then(d=>d&&bakedLight(d)).catch(()=>{});
 // The scenery never moves: its shadows are drawn once, for the whole level, at start.
 function stillShadows(){
@@ -70,6 +71,8 @@ function fx(n=100,len=.075,volume=.05,sweep=.51){
  osc.type='triangle';osc.frequency.setValueAtTime(n,now);osc.frequency.exponentialRampToValueAtTime(n*sweep,now+len);gain.gain.setValueAtTime(volume,now);gain.gain.exponentialRampToValueAtTime(.0001,now+len);osc.connect(gain);gain.connect(audio.destination);osc.start(now);osc.stop(now+len);
 }
 let profile=false,sideMix=0,modern=true,slow=false;
+let game,racing=false,pressed=false,record=[],ghost=null,best=null,next=null,slowly=0;
+try{best=JSON.parse(localStorage.getItem('flow-course')||'null');if(best?.v!==version)best=null}catch{}
 let auto=false,paused=false,p,stick=null,sx=0,sy=0,keys={},t=0,moveTime=0,camY=0,camS=0,heading=0,tilt=0,look=null,waitLook=0,anchor=0;
 let saved=[];
 try{saved=JSON.parse(localStorage.getItem('flow-plaza-tricks')||'[]')}catch{}
@@ -90,6 +93,10 @@ for(const id of ['level','other']){
  $(id).onclick=()=>{location.href=location.pathname+(city?'':'?niveau=ville')};
 }
 if(city){$('place').textContent='VIEILLE VILLE';$('tip').textContent='Rejoins le drapeau : stick ou AUTO';$('place').style.letterSpacing='.08em';$('kicker').innerHTML='FLOW &nbsp; / &nbsp; VIEILLE VILLE';document.title='FLOW — Vieille ville'}
+$('go').textContent='Course chronométrée';
+$('go').onclick=()=>{unlock();if(city)race();else location.href=location.pathname+'?niveau=ville#course'};
+function race(){racing=true;reset()}
+function free(){racing=false;reset()}
 let top=false;
 function badge(){$('meters').textContent=seen.size+' / '+count}
 function renderControls(){
@@ -102,6 +109,7 @@ function renderControls(){
  $('speed').setAttribute('aria-label',slow?'Vitesse normale':'Activer le ralenti');
 }
 function setAuto(value){
+ if(value&&racing){free()}
  auto=value;$('auto').setAttribute('aria-pressed',String(auto));$('auto').querySelector('span').textContent=auto?'STOP':'AUTO';
  $('profile').hidden=!auto;
  if(auto)waitLook=0;
@@ -123,16 +131,19 @@ function release(){
  stick=look=null;sx=sy=0;keys={};$('nub').style.transform='';
 }
 function reset(){
- p=spawn(modern);release();setAuto(false);paused=false;sideMix=heading=camY=camS=moveTime=tilt=waitLook=0;
- $('hud').hidden=false;$('veil').hidden=true;$('tip').style.opacity=1;$('level').hidden=false;top=false;
+ game=start(modern||racing,racing);p=game.p;record=[];pressed=false;slowly=0;ghost=racing&&best?ghostOf(best.frames):null;effects&&effects.clear();release();setAuto(false);paused=false;sideMix=heading=camY=camS=moveTime=tilt=waitLook=0;
+ $('hud').hidden=false;$('veil').hidden=true;$('tip').style.opacity=1;$('level').hidden=$('go').hidden=racing;top=false;
+ $('race').hidden=$('way').hidden=!racing;$('clock').hidden=$('auto').hidden=racing;$('quit').hidden=!racing;$('again').hidden=$('resume').hidden=false;$('title').textContent='PAUSE';$('resume').textContent='Reprendre';
+ if(racing){$('time').textContent='0:00,00';$('split').textContent=best?'Record '+clock(best.time):'Or '+clock(medals[0][1]);$('tip').textContent='Touche FLOW quand l’anneau se ferme'}
  badge();updateHUD();
 }
 function pause(){
  if(!$('book').hidden){closeBook();return}
+ if(game.race?.done){race();return}
  paused=!paused;release();
  $('hud').hidden=paused;$('veil').hidden=!paused;
  if(paused){
-  $('info').innerHTML=city?'Grimpe jusqu’au drapeau du belvédère, à 11 mètres. Les bords orange et les chevrons montrent où tu peux monter. Cours vers le bord d’un toit pour sauter ; au petit trot, tu te laisses descendre. AUTO fait le tour complet du quartier.':(modern?'V5 · ':'V4 · ')+'Cours librement au stick. Glisse sur le décor pour orienter la caméra.<br><br>AUTO explore la place. Touche Profil pour comparer la V4 et la V5 au ralenti. Reprends le stick pour choisir ta direction.<br><br>Ouvre FIGURES pour voir les gestes et leurs conditions. Tes découvertes sont conservées au redémarrage.';
+  $('info').innerHTML=racing?'Passe les colonnes de lumière dans l’ordre, par le chemin que tu veux. Touche FLOW au moment où l’anneau au sol se ferme : la jauge monte et tu cours plus vite. Trop tôt ou trop tard, tu trébuches.':city?'Grimpe jusqu’au drapeau du belvédère, à 11 mètres. Les bords orange et les chevrons montrent où tu peux monter. Cours vers le bord d’un toit pour sauter ; au petit trot, tu te laisses descendre. Touche FLOW quand l’anneau au sol se ferme pour gagner de la vitesse. AUTO fait le tour complet du quartier.':(modern?'V5 · ':'V4 · ')+'Cours librement au stick. Glisse sur le décor pour orienter la caméra.<br><br>AUTO explore la place. Touche Profil pour comparer la V4 et la V5 au ralenti. Reprends le stick pour choisir ta direction.<br><br>Ouvre FIGURES pour voir les gestes et leurs conditions. Tes découvertes sont conservées au redémarrage.';
  }
 }
 function closeBook(){
@@ -146,8 +157,25 @@ $('close').onclick=closeBook;
 $('book').onclick=e=>{if(e.target===$('book'))closeBook()};
 $('pause').onclick=pause;$('restart').onclick=()=>{if(profile)replay(modern);else reset()};$('resume').onclick=pause;$('again').onclick=reset;
 $('sound').onclick=()=>{sound=!sound;$('sound').textContent=sound?'Son activé':'Son désactivé';unlock();fx(500)};
-$('auto').onclick=()=>{unlock();setAuto(!auto)};
-if(innerWidth>620&&matchMedia('(pointer:fine)').matches&&!(navigator.maxTouchPoints>0))$('tip').textContent='Flèches pour courir · Souris pour regarder · Espace pour AUTO';
+$('auto').onclick=()=>{unlock();setAuto(!auto)};$('quit').onclick=free;
+function act(){if(paused||auto)return;pressed=true;$('act').classList.add('hit');setTimeout(()=>$('act').classList.remove('hit'),90)}
+$('act').onpointerdown=e=>{e.preventDefault();unlock();act()};
+const words={parfait:['PARFAIT','#ffd75a'],bien:['BIEN','#ffffff'],tot:['TROP TÔT','#ff8a6b'],tard:['TROP TARD','#ff8a6b']};
+function praise(grade){
+ const o=$('grade'),[word,color]=words[grade],n=game.combo+(p.action?0:1);
+ o.textContent=word+(grade==='parfait'&&n>1?' ×'+n:'');o.style.color=color;o.classList.remove('on');void o.offsetWidth;o.classList.add('on');
+ if(grade==='parfait'){const f=520*2**(Math.min(n,12)/12);fx(f,.14,.07,1.5);setTimeout(()=>fx(f*1.5,.18,.05,1.02),60);slowly=.14}else if(grade==='bien')fx(440,.1,.05,1.2);else fx(130,.24,.11,.5);
+ try{navigator.vibrate?.(grade==='parfait'?18:grade==='bien'?8:[35,30,45])}catch{}
+}
+function finish(){
+ const time=game.race.t,old=best?.time,won=medals.find(m=>time<=m[1]),record0=!old||time<old;
+ if(record0){best={v:version,time,splits:game.race.splits,frames:record.join(';')};try{localStorage.setItem('flow-course',JSON.stringify(best))}catch{}}
+ const aim=[...medals].reverse().find(m=>time>m[1]);
+ paused=true;release();$('hud').hidden=true;$('veil').hidden=false;$('title').textContent=clock(time);$('resume').textContent='Rejouer';$('again').hidden=true;
+ $('info').innerHTML=(won?'<b>Médaille : '+won[0]+'</b>':'<b>Course terminée</b>')+(old?'<br>'+(record0?'Nouveau record, '+(old-time).toFixed(2).replace('.',',')+' s de mieux':'À '+(time-old).toFixed(2).replace('.',',')+' s de ton record'):'')+'<br>'+game.exact+(game.exact>1?' parfaits':' parfait')+' sur '+game.moves+' figures · meilleure série : '+game.most+(aim?'<br>Prochaine médaille : '+aim[0]+' en '+clock(aim[1]):'')+(record0?'<br>Ton fantôme courra avec toi.':'');
+ for(const [i,f] of [523,659,784,1046].entries())setTimeout(()=>fx(f,.3,.07,1.01),i*110);
+}
+if(innerWidth>620&&matchMedia('(pointer:fine)').matches&&!(navigator.maxTouchPoints>0))$('tip').textContent='Flèches pour courir · Souris pour regarder · Espace pour FLOW · T pour AUTO';
 function steer(e){
  const r=$('stick').getBoundingClientRect(),R=r.width*.335;
  let x=(e.clientX-r.left-r.width/2)/R,y=(r.top+r.height/2-e.clientY)/R;
@@ -179,7 +207,8 @@ addEventListener('keydown',e=>{
  if(e.code==='Escape'||e.code==='KeyP')return pause();
  if(e.code==='KeyR')return reset();
  if(paused)return;
- if(e.code==='Space'){setAuto(!auto);return}
+ if(e.code==='Space'){act();return}
+ if(e.code==='KeyT'){setAuto(!auto);return}
  if(/^(Arrow|Key[WAZQSD])/.test(e.code)){
   if(!Object.keys(keys).length)anchor=heading;
   setAuto(false);keys[e.key.toLowerCase()]=true;
@@ -188,14 +217,19 @@ addEventListener('keydown',e=>{
 addEventListener('keyup',e=>{delete keys[e.key.toLowerCase()]});
 addEventListener('blur',release);
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&!paused&&p.started)pause()});
-function step(dt){
+function step(dt,frame){
  t+=dt;
  let a=Number(!!(keys.arrowright||keys.d))-Number(!!(keys.arrowleft||keys.q||keys.a))||sx;
  let b=Number(!!(keys.arrowup||keys.z||keys.w))-Number(!!(keys.arrowdown||keys.s))||sy;
- const drive=clamp((Math.hypot(a,b)-.095)*1.12),dir=anchor+Math.atan2(a,b);
- if(!p.started&&(drive>.01||auto)){p.started=true;$('tip').style.opacity=0;$('level').hidden=true}
+ const drive=round.drive(clamp((Math.hypot(a,b)-.095)*1.12)),dir=round.dir(anchor+Math.atan2(a,b));
+ if(!p.started&&(drive>.01||auto)){p.started=true;$('tip').style.opacity=0;$('level').hidden=$('go').hidden=true}
  const old=p.phase;
- const {begin,end}=travel(p,dt,drive,dir,auto);
+ if(racing&&frame&&!game.race.done&&p.started)record.push(pack(frame.steps,frame.delta,drive,dir,pressed));
+ const {begin,end,grade,gate,finish:over,trip}=tick(game,dt,drive,dir,auto,pressed);pressed=false;
+ if(grade)praise(grade);
+ if(trip)fx(80,.2,.14,.6);
+ if(gate&&!over){fx(880,.12,.06,1.3);const d=best&&game.race.t-best.splits[gate-1];$('split').textContent=gate+' / '+gates.length+(best?'  '+(d<0?'−':'+')+Math.abs(d).toFixed(2).replace('.',','):'');$('split').style.color=best?d<0?'#8df0a8':'#ff9d85':'#ffbe80'}
+ if(over){const ended=game;setTimeout(()=>{if(game===ended)finish()},650)}
  if(begin){
   $('move').textContent=figures[begin][0];moveTime=t+Math.max(1,p.action.duration+.25);fx(166,.105,.055);
  }
@@ -207,6 +241,8 @@ function step(dt){
  waitLook=Math.max(0,waitLook-dt);
  sideMix=lerp(sideMix,profile?1:0,exp(5.3,dt));
  if(!look&&!waitLook&&auto)heading+=wrap(p.yaw-1.42*sideMix-heading)*exp(6.6,dt);
+ // Both thumbs are busy while running: the view follows, and the stick stays relative to it.
+ if(!look&&!waitLook&&!auto&&drive&&p.v>1.3){const a=Math.sin(p.yaw-heading)*Math.min(1,p.v/6)*1.35*dt;heading+=a;anchor+=a}
  if(!look&&!waitLook&&!auto&&!drive&&p.v>1.3)heading+=wrap(p.yaw-heading)*exp(3.2,dt);
 }
 // Move the shadow map by whole texels, otherwise every shadow edge shimmers while running.
@@ -251,14 +287,23 @@ function draw(dt){
  camera.rotateZ(-.026*p.turn);
  if(!gl)aimSun(p.x,-p.s,city?Math.round(camY):0);
  environment(p,t,camera);
+ next=auto?null:nextMove(p);
+ const nearby=$('near'),soon=next&&next.eta<1.05;nearby.style.opacity=soon?1:0;if(soon){nearby.style.transform='scale('+(.74+Math.max(0,next.eta)*1.1)+')';nearby.style.stroke=next.eta<.13?'#ffd75a':'#fff'}
+ $('flow').style.opacity=game.flow>.01||racing?1:0;$('flow').firstChild.style.transform='scaleX('+game.flow+')';$('flow').lastChild.textContent='×'+(1+Math.floor(game.flow*3.99));
+ if(racing){
+  $('time').textContent=clock(game.race.t);const g=gates[Math.min(game.race.next,gates.length-1)],up=Math.round(g[2]-p.floor);
+  $('way').firstChild.style.transform='rotate('+(Math.atan2(g[0]-p.x,g[1]-p.s)-heading)*57.3+'deg)';$('way').lastChild.textContent=Math.round(Math.hypot(g[0]-p.x,g[1]-p.s))+' m'+(up>1?' ↑':up<-1?' ↓':'');
+ }
  if(gl){
+  effects.update({p,y,t,dt,camera,next,race:game.race,flow:game.flow,ghostRunner:ghost&&game.race.on&&!ghost.g.race.done?ghost.to(game.race.t):null});
   light.time.value=t;if(life.update(p,t,dt,camera))fx(520,.12,.03,1.6);
   castHero(p.x,y,-p.s);
-  image?image.render(scene,camera,clamp((p.v-6.8)/1.6)*(1-sideMix)*.8):renderer.render(scene,camera);
+  image?image.render(scene,camera,clamp((p.v-6.8)/2.2)*(1-sideMix)*.8):renderer.render(scene,camera);
  }else renderer.render(scene,camera);if(hudTurn=!hudTurn)updateHUD();
 }
 reset();
 if(location.hash==="#profil")replay(true);
+if(location.hash==='#course'&&city)race();
 let last=performance.now(),frames=0,total=0,before=0,prior=0,settled=false;
 function setDensity(d){density=d;if(!gl)renderer.setQuality(.48+.32*d);size()}
 function frame(now){
@@ -267,9 +312,12 @@ function frame(now){
  let raw=(now-last)/1000,delta=clamp(raw,0,.1);last=now;
  if(paused)return;
  if(profile&&slow)delta*=.35;
+ // A perfect press holds time for an instant.
+ if(slowly>0){slowly-=raw;delta*=.55}
+ delta=round.delta(delta);
  // Split the frame evenly so that every image advances by exactly its own time.
  const steps=Math.max(1,Math.round(delta*120));
- for(let i=0;i<steps&&delta;i++)step(delta/steps);
+ for(let i=0;i<steps&&delta;i++)step(delta/steps,i?null:{steps,delta});
  draw(delta);
  if(raw<.35&&p.started&&!settled){
   frames++;total+=raw;

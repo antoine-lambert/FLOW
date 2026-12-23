@@ -27,10 +27,10 @@ export function walk(p,dx,ds){
  p.v*=.9;
 }
 // Follow the floor ahead until something stops it: an obstacle, a wall or an edge.
-export function scan(p,dx,ds){
+export function scan(p,dx,ds,range=4.6){
  const at=(d,k)=>k?p.s+ds*d:p.x+dx*d,out=d=>Math.max(Math.abs(at(d)),Math.abs(at(d,1)))>limit;
  let f=p.floor;
- for(let d=.06;d<4.6;d+=.08){
+ for(let d=.06;d<range;d+=.08){
   const x=at(d),s=at(d,1);if(out(d))return null;
   const o=solid(x,s,f);
   if(o)return meet(p,dx,ds,o,f,d);
@@ -90,8 +90,8 @@ export function choose(p,hit,dx,ds){
    return {...common,type:'leap',exit:Math.max(1.7,v*.97),duration,fall:rise,lift:Math.max(.42,duration*duration*1.32)+Math.max(0,rise)*.45,b:{y:f,h:0,s:length/2,type:'leap'}};
   }
   const r=length-hit.a,h=hit.fall,type=v<4.2||h<1.9||r<2.4?'soft':r>3.6&&hit.b.id%2?'drop':'dropflip';
-  const duration={soft:.72*Math.sqrt((h+.2)/2.28),dropflip:.92*Math.sqrt(h/2.08),drop:1.14*(.46+.54*Math.sqrt(h/2.45))}[type];
-  return {...common,type,duration,exit:Math.max(1.7,v*{soft:.55,dropflip:.82,drop:.8}[type]),b:{y:f,h,s:hit.a,type,down:true}};
+  const duration={soft:.72*Math.sqrt((h+.2)/2.28),dropflip:.83*Math.sqrt(h/2.08),drop:1.14*(.46+.54*Math.sqrt(h/2.45))}[type];
+  return {...common,type,duration,exit:Math.max(1.7,v*{soft:.55,dropflip:.9,drop:.8}[type]),b:{y:f,h,s:hit.a,type,down:true}};
  }
  if(hit.block&&!hit.wall)return null;
  const a=plan(p,hit);if(hit.arm)a.name='arm';

@@ -101,7 +101,7 @@ export function rise(a){
  case 'reverse':return a.target.h-(a.modern?.09:.055);
  case 'split':return a.target.h-.055;
  case 'jump':case 'precision':return a.modern&&a.type==='jump'?.67: .57+.17*a.pace;
- case 'flip':case 'sideflip':case 'twist':case 'gainer':return 1.04;
+ case 'flip':case 'sideflip':case 'twist':case 'gainer':return a.modern?1.96*a.duration**2:1.04;
  }
  return 0;
 }
@@ -119,6 +119,8 @@ const tumble=.54;
 const turnOver=[[0,0],[.1,.05],[.25,.2],[.45,.43],[.65,.66],[.82,.87],[.94,.98],[1,1]];
 // Standing jumps used to leave the ground at full speed within one tick.
 export const spring=u=>4*u*(1-u)-(u<.28?4*u*(1-u/.28)**2:0);
+// Quick turn while tucked, already open when the ground comes back.
+const snap=[[0,0],[.1,.03],[.24,.15],[.4,.41],[.58,.75],[.73,.93],[.87,.99],[1,1]];
 const open=[[0,0],[.09,.023],[.25,.148],[.43,.394],[.65,.739],[.8,.922],[.94,.995],[1,1]];
 export function motion(a,u,neutral,pose){
  const {type,b,side:k}=a;
@@ -155,7 +157,7 @@ export function motion(a,u,neutral,pose){
   y+=.24*pulse(u,0,.25,.28,.52);
  }else if(type==='gainer'){
   // Backward rotation while still travelling forward: one leg kicks it off.
-  spin=turn*track(open,u);tuck=pulse(u,.16,.38,.56,.84);
+  spin=turn*track(snap,u);tuck=pulse(u,.14,.33,.54,.8);
   lean+=.3*pulse(u,.02,.16,.3,.5)-.2*tuck;gaze+=.35*pulse(u,.3,.6,.75,.95);
  }else if(type==='wheel'){
   // Turn side-on, plant the hands in line and bring the legs over the top.
@@ -171,12 +173,12 @@ export function motion(a,u,neutral,pose){
   y=b.y+sail(a,u)+mix(still-b.y-.87,still-b.y-.93,smooth((u-.4)/.2))*(1-pulse(u,0,.3,.6,1));
   w=pulse(u,0,.2,.8,1);
   if(type==='soft'){tuck=pulse(u,.08,.34,.5,.8);lean=mix(lean,-.3,w)}
-  else {spin=-turn*track(open,u);tuck=pulse(u,.12,.36,.58,.84);lean-=.3*tuck}
+  else {spin=-turn*track(snap,u);tuck=pulse(u,.12,.34,.55,.8);lean-=.3*tuck}
  }else if(['flip','sideflip','twist'].includes(type)){
-  const angle=-turn*track(open,u);
+  const turned=a.modern?snap:open,angle=-turn*track(turned,u);
   if(type==='sideflip')tilt=angle*k;
   else spin=angle;
-  if(type==='twist')twist=k*turn*track(open,sat((u-.044)/.903));
+  if(type==='twist')twist=k*turn*track(turned,sat((u-.044)/.903));
   tuck=pulse(u,.087,.33,.567,.862);
   lean+=.16*air;
  }else if(type==='drop'){
