@@ -141,10 +141,9 @@ export function makeBody(scene,joints,material,ink){
  const still=new T.Quaternion(),turn=new T.Quaternion(),basis=new T.Matrix4(),X=new V(),Y=new V(),Z=new V(),here=new V(),wind=new V();
  const loose=[{on:head,lag:new V(),b:hair,most:.42,gain:1.05,rate:15},{on:pelvis,lag:new V(),b:hem,most:.16,gain:.32,rate:13}];
  let last=0;
- return function(t,{modern,run,tuck,air,type,yaw}){
+ return function(t,{run,tuck,air,type,yaw}){
   let dt=t-last;last=t;const jump=dt<0||dt>.2;if(jump)dt=1;
   const ease=k=>1-Math.exp(-k*dt);
-  if(!modern){chest.position.set(0,.048,0);spine.position.copy(chest.position)}
   spine.quaternion.copy(pelvis.quaternion).slerp(chest.quaternion,.55);
   for(const l of limbs){
    l.clav.position.copy(l.clav.userData.rest);
@@ -154,7 +153,7 @@ export function makeBody(scene,joints,material,ink){
    l.groin.quaternion.copy(still).slerp(l.thigh.quaternion,.5);l.knee.quaternion.copy(still).slerp(l.shin.quaternion,.5);
    l.toe.rotation.x=l.flex||0;
    // Loose hands while running, open in flight, hooked over rails and edges, flat on walls.
-   const hold=l.grip||0,hook=['rail','speed','lazy','climb'].includes(type)?.75:.06;
+   const hold=l.grip||0,hook=['speed','lazy','climb'].includes(type)?.75:.06;
    const want=mix(mix(mix(.32,.62,run),mix(.2,.75,tuck),air),hook,smooth(.1,.6,hold));
    l.curl=mix(l.curl??want,want,ease(16));
    l.fingers.rotation.z=-l.side*l.curl;l.tips.rotation.z=-l.side*(l.curl*1.15+.1);

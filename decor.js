@@ -1,12 +1,10 @@
-// Scenery of the old town: façades, roofs, containers, scaffolding and the staircase.
-import {summit} from './quartier.js';
-import {along} from './toits.js';
-import {objects as cityObjects,line} from './arena.js';
+// Scenery of the roofs: façades, tiles, containers, scaffolding and decks.
+import {objects,along,level} from './niveau.js';
 import {surface} from './city.js';
 import {facades} from './facade.js';
 import {dressTerraces,cart,food} from './terrasse.js';
-const chalk=0xfff3d9,navy=0x283757,orange=0xff5425,terra=0xcd6344,sea=0x286070;
-const towers=cityObjects.filter(o=>o.kind==='tower'||o.kind==='stairs');
+const chalk=0xfff3d9,navy=0x283757,orange=0xff5425,terra=0xcd6344;
+const towers=objects.filter(o=>o.kind==='tower');
 export function dressCity({shape,serve,fine,nearby,box,pole,tile,orb,tree,palm,flush,rand,pick,trees,glass,wave,art}){
  const F=facades({fine,box,pole,tile,orb,rand,pick,glass,art});let shops=0,plates=0;
  const walls=[0xffbd88,0xffe0b4,0xeb9c7e,0xffcf98,0xf08f79,0xf7d9b0],shutters=[0x399894,0x3d7680,0x6a87a9,0x478b9c,0x4f8a62];
@@ -14,8 +12,8 @@ export function dressCity({shape,serve,fine,nearby,box,pole,tile,orb,tree,palm,f
  // The four sides of a block; "put" draws on one of them, i running along it.
  function sides(b,draw){
   for(const onX of [true,false])for(const n of [-1,1]){
-   // In the line, nobody ever sees the backs.
-   if(line&&!onX&&n>0)continue;
+   // Nobody ever sees the backs.
+   if(!onX&&n>0)continue;
    const L=onX?b.d:b.w;
    const at=(i,out)=>onX?[b.x+n*(b.w/2+out),b.s+i]:[b.x+i,b.s+n*(b.d/2+out)];
    const put=(i,y,out,len,H,thick,c,tilt=0)=>{const [x,s]=at(i,out);onX?box(x,y,s,thick,H,len,c,0,tilt):box(x,y,s,len,H,thick,c,tilt)};
@@ -154,38 +152,19 @@ export function dressCity({shape,serve,fine,nearby,box,pole,tile,orb,tree,palm,f
   for(let i=-b.d/2+.2;i<b.d/2;i+=.4)box(b.x,top-.035,b.s+i,b.w+.1,.07,.36,(Math.round(i/.4)&1)?0xd99a5c:0xe7b176);
  }
  function bridge(b){
-  const top=b.y+b.h;
-  if(b.w>b.d){
-   // Raised deck of the line: planks, an orange edge, slim posts behind the runner.
-   for(let i=-b.w/2+.2;i<b.w/2;i+=.4)box(b.x+i,top-.04,b.s,.37,.08,b.d-.1,(Math.round(i/.4)&1)?0xc98148:0xdc9a5e);
-   for(const k of [-1,1]){box(b.x,top-.11,b.s+k*(b.d/2-.05),b.w,.2,.1,orange);box(b.x+k*(b.w/2-.05),top-.11,b.s,.1,.2,b.d,orange)}
-   for(let x=-b.w/2+.6;x<=b.w/2-.5;x+=(b.w-1.2)/2){pole(b.x+x,b.y-1.26,b.s+b.d/2-.2,.13,2.52,.13,navy);box(b.x+x,b.y-.06,b.s,.12,.12,b.d-.2,navy);box(b.x+x,b.y-.45,b.s+b.d/2-.55,.08,.08,1,navy,0,.75)}
-   return;
-  }
-  for(let i=-b.d/2+.2;i<b.d/2;i+=.4)box(b.x,top-.04,b.s+i,b.w-.16,.08,.37,(Math.round(i/.4)&1)?0xc98148:0xdc9a5e);
-  for(const k of [-1,1]){box(b.x+k*(b.w/2-.06),top-.14,b.s,.12,.3,b.d,orange);for(const j of [-1,1]){pole(b.x+k*.9,b.y/2,b.s+j*1.6,.16,b.y,.16,navy)}}
-  for(const j of [-1,1])box(b.x,b.y-.1,b.s+j*1.6,2.1,.2,.2,navy);
- }
- function stairs(b){
-  const n=32,run=b.d/n,step=b.h/n;
-  for(let i=0;i<n;i++){
-   const h=(i+.5)*step,s=b.s-b.d/2+(i+.5)*run;
-   box(b.x,h/2,s,b.w-.5,h,run,0xe9c6a0);box(b.x,h-.02,s-run/2+.03,b.w-.5,.045,.07,i%8===7?orange:chalk);
-  }
-  const slope=Math.atan2(b.h,b.d),L=Math.hypot(b.h,b.d);
-  for(const k of [-1,1]){
-   const x=b.x+k*(b.w/2-.12);
-   for(let i=0;i<16;i++){const h=(i+1)*b.h/16;box(x,h/2,b.s-b.d/2+(i+.5)*b.d/16,.24,h,b.d/16,0xeb9c7e)}
-   box(x,b.h/2+.2,b.s,.3,.12,L,chalk,0,slope);
-  }
+  // Raised deck: planks, an orange edge, slim posts behind the runner, down to whatever stands below.
+  const top=b.y+b.h,back=b.s+b.d/2-.2;
+  for(let i=-b.w/2+.2;i<b.w/2;i+=.4)box(b.x+i,top-.04,b.s,.37,.08,b.d-.1,(Math.round(i/.4)&1)?0xc98148:0xdc9a5e);
+  for(const k of [-1,1]){box(b.x,top-.11,b.s+k*(b.d/2-.05),b.w,.2,.1,orange);box(b.x+k*(b.w/2-.05),top-.11,b.s,.1,.2,b.d,orange)}
+  for(let x=-b.w/2+.6;x<=b.w/2-.5;x+=(b.w-1.2)/2){const foot=surface(b.x+x,back,b.y,0),H=b.y-foot;pole(b.x+x,foot+H/2,back,.13,H,.13,navy);box(b.x+x,b.y-.06,b.s,.12,.12,b.d-.2,navy);box(b.x+x,b.y-.45,back-.35,.08,.08,1,navy,0,.75)}
  }
  for(const b of towers){
-  ({conteneur:container,echafaudage:scaffold,passerelle:bridge,escalier:stairs,halle:hall,belvedere:hall})[b.look]?.(b)??(['conteneur','echafaudage','passerelle','escalier','halle','belvedere'].includes(b.look)||house(b));
+  ({conteneur:container,echafaudage:scaffold,passerelle:bridge,halle:hall,belvedere:hall})[b.look]?.(b)??(['conteneur','echafaudage','passerelle','halle','belvedere'].includes(b.look)||house(b));
   nearby(b.x,b.y+b.h/2,b.s,Math.max(b.w,b.d)/2+17);
   if(b.id%2)flush();
  }
  flush();
- for(const b of cityObjects.filter(o=>o.kind==='post')){
+ for(const b of objects.filter(o=>o.kind==='post')){
   const {x,s,y,w,d,h}=b;
   if(b.look==='palmier'||b.look==='arbre'){
    flush();
@@ -197,40 +176,15 @@ export function dressCity({shape,serve,fine,nearby,box,pole,tile,orb,tree,palm,f
   }else if(b.look==='clim'){
    box(x,y+h/2+.05,s,w,h-.1,d,0xeee7d9);for(let i=0;i<5;i++)box(x,y+.28+i*.15,s,w+.03,.06,d-.2,0x738288);pole(x,y+h+.03,s,.6,.06,.6,navy);
   }else if(b.look==='glacier')cart({box,pole,shape,serve,art},b);
-  else if(b.look!=='terrasse'){
-   pole(x,y+h/2,s,.11,h,.11,navy);box(x,y+.12,s,.34,.24,.34,navy);box(x,y+h+.16,s,.34,.42,.34,0xffe08a);box(x,y+h+.4,s,.44,.09,.44,navy);
-  }
  }
  dressTerraces({box,pole,shape,serve,rand,pick,art});
- if(line){
-  const f=[along(322.4),7,.5];pole(f[0],f[1]+2.2,f[2],.1,4.4,.1,navy);orb(f[0],f[1]+4.45,f[2],.22,.22,.22,0xffce6a);
-  wave(a=>Math.max(0,a-f[0])*.09);for(let i=0;i<7;i++)box(f[0]+.2+i*.3,f[1]+3.7+Math.sin(i*1.1)*.05,f[2],.31,1.1,.04,i%2?chalk:orange);wave(null);flush();return;
+ // Life of the quay: covers, drains, cracks and leaves.
+ if(art&&level.quay){const [a,b]=level.quay.map(along),r=()=>a+rand()*(b-a);
+  for(let i=0;i<3;i++){art.ground('regard',r(),.012,2+rand()*4,.82,.82,rand()*3);art.ground('grille',r(),.012,-.9+rand(),.55,.55)}
+  for(let i=0;i<9;i++){art.ground('fente',r(),.011,-3+rand()*9,1.6+rand()*1.6,1.1+rand(),rand()*6);art.ground('feuilles',r(),.012,1+rand()*5,.9,.8,rand()*6)}
  }
- // Washing lines and bunting across the alleys, below the jumps.
- const cloth=[0xffffff,0xf66c45,0x5aa7d6,0xffce6a,0xf3b0a0];
- flush();
- for(const [x0,x1,s,y] of [[-8,-5,-1.4,3.7],[-8,-5,3.2,3.5],[-8.4,-6,15.5,2.95],[-8.4,-6,11,3.05]]){
-  box((x0+x1)/2,y,s,x1-x0,.025,.025,navy);
-  wave((a,b)=>Math.max(0,y-b)*.16);
-  for(let x=x0+.4;x<x1-.3;x+=.52)box(x,y-.3-(rand()*.1),s,.4,.55+rand()*.2,.03,pick(cloth));
-  wave(null);
- }
- for(const [x,s0,s1,y] of [[8.5,11,19,3.9]])for(let s=s0;s<s1;s+=.5){wave((a,b)=>Math.max(0,y-.02-b)*.2);box(x+Math.sin(s*3)*.02,y-.2,s,.03,.32,.3,pick(cloth));wave(null)}
- // Crates, planters and a mural to break the long walls.
- const crate=(x,s,y=0,k=.6)=>{box(x,y+k/2,s,k,k,k,0xd99a5c);box(x,y+k/2,s,k+.03,.08,k+.03,0xa9693f)};
- crate(17.6,-19.3);crate(17.7,-18.6,0,.5);crate(-7.6,-8.3);crate(6.6,-3.4);crate(6.6,-2.7,0,.5);
- // Life of the ground: covers, drains, cracks, leaves, a hopscotch.
- if(art){
-  for(const [x,s] of [[8.5,-1.6],[8.1,12.4],[-7,8],[-13.5,19.2],[3,-15.2],[-15,-14],[22.9,1.2]])art.ground('regard',x,.008,s,.82,.82,x);
-  for(const [x,s,a] of [[9.72,6.6,1.571],[7.3,17.2,1.571],[-5.4,-.6,1.571],[-10,18.4,0],[-12,-12.6,0],[4,-13.75,0]])art.ground('grille',x,.009,s,.55,.55,a);
-  for(let i=0;i<26;i++)art.ground('fente',rand()*52-26,.007,-29+rand()*16,1.6+rand()*1.6,1.1+rand(),rand()*6);
-  for(const [x,s] of [[-21,-25],[-13,-25],[-26,-19],[-20.5,-12.5],[6.6,3],[-6,11],[9.4,17],[-19,21],[12,-13.5]])for(let k=0;k<3;k++)art.ground('feuilles',x+(rand()-.5)*2.6,.01,s+(rand()-.5)*2.4,.9,.8,rand()*6);
-  art.wall('fresque',12.98,1.42,.3,2.95,2.03,-1,0);
-  art.ground('marelle',-3.6,.011,-15.6,3.4,1.56,.35);
- }
- // The flag that marks the summit.
- pole(-26.3,summit.y+2,-8.3,.1,4,.1,navy);orb(-26.3,summit.y+4.05,-8.3,.22,.22,.22,0xffce6a);
- wave(a=>Math.max(0,a+26.3)*.09);
- for(let i=0;i<5;i++)box(-26.3+.2+i*.3,summit.y+3.5+Math.sin(i*1.1)*.05,-8.3,.31,.84,.04,i%2?chalk:orange);
- wave(null);flush();
+ if(art&&level.mural){const [x,y,s0]=level.mural;art.wall('fresque',along(x),y,s0,4.1,2.8,0,-1)}
+ // The flag at the finish.
+ const f=[along(level.flag[0]),level.flag[1],.5];pole(f[0],f[1]+2.2,f[2],.1,4.4,.1,navy);orb(f[0],f[1]+4.45,f[2],.22,.22,.22,0xffce6a);
+ wave(a=>Math.max(0,a-f[0])*.09);for(let i=0;i<7;i++)box(f[0]+.2+i*.3,f[1]+3.7+Math.sin(i*1.1)*.05,f[2],.31,1.1,.04,i%2?chalk:orange);wave(null);flush();
 }

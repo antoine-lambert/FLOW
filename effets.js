@@ -1,14 +1,8 @@
 import * as T from './three.module.min.js';
 import {athlete} from './runner.js';
 import {gates} from './course.js';
-import {shortcuts} from './quartier.js';
-import {city,line} from './arena.js';
-// What the rules look like in the scene: take-off ring, checkpoints, trail and ghost.
+// What the rules look like in the scene: take-off ring, finish, trail and ghost.
 export function makeEffects(scene){
- const flat=(color,opacity)=>new T.MeshBasicMaterial({color,transparent:true,opacity,depthWrite:false,side:T.DoubleSide,fog:false});
- const ring=(a,b,m)=>{const o=new T.Mesh(new T.RingGeometry(a,b,40),m);o.rotation.x=-Math.PI/2;o.visible=false;o.renderOrder=3;scene.add(o);return o};
- const goal=ring(.4,.47,flat(0xffffff,.85)),closing=ring(.42,.47,flat(0xffffff,.9));
- const white=new T.Color(0xffffff),gold=new T.Color(2.2,1.35,.25);
  // Checkpoints: a column of light, stronger at its foot.
  const column=()=>{
   const m=new T.ShaderMaterial({transparent:true,depthWrite:false,side:T.DoubleSide,uniforms:{time:{value:0},force:{value:1},tint:{value:new T.Color(1.9,.72,.16)}},
@@ -16,14 +10,11 @@ export function makeEffects(scene){
    fragmentShader:'varying vec2 at;uniform float time,force;uniform vec3 tint;void main(){float band=.5+.5*sin(at.y*34.-time*5.);float a=pow(1.-at.y,2.2)*(.3+.22*band)+smoothstep(.035,.0,at.y)*.6;gl_FragColor=vec4(tint,a*force);}'});
   const o=new T.Mesh(new T.CylinderGeometry(1.5,1.5,5.5,28,1,true).translate(0,2.75,0),m);o.visible=false;o.renderOrder=2;scene.add(o);return o;
  };
- const here=column(),then=column();then.material.uniforms.force.value=.3;
- // Golden arrows where a surge opens a shortcut: brighter once the gauge allows it.
- const gilt=flat(new T.Color(2.1,1.25,.2),.5),arrow=new T.Shape([[-.62,-.3],[0,.32],[.62,-.3],[.62,.06],[0,.68],[-.62,.06]].map(q=>new T.Vector2(...q)));
- const arrows=city&&!line?shortcuts.flatMap(([x,s,y,a])=>[0,1,2].map(i=>{const o=new T.Mesh(new T.ShapeGeometry(arrow),gilt),d=(i-2)*1.05-.75;o.rotation.set(-Math.PI/2,0,-a);o.position.set(x+Math.sin(a)*d,y+.03,-s-Math.cos(a)*d);o.renderOrder=3;scene.add(o);return o})):[];
+ const here=column();
  // Seen from the side: a ring to run into, with the gesture it asks for above it.
  const face=(g,color)=>{const o=new T.Mesh(g,new T.MeshBasicMaterial({color,transparent:true,depthTest:false,depthWrite:false,fog:false}));o.renderOrder=9;o.visible=false;scene.add(o);return o};
  const tints={tap:new T.Color(1.5,1.5,1.5),up:new T.Color(2.1,1.25,.2),bad:new T.Color(2,.3,.15)};
- const hoop=line&&{ring:face(new T.RingGeometry(.52,.6,40),0xffffff),closing:face(new T.RingGeometry(.53,.6,40),0xffffff)};
+ const hoop={ring:face(new T.RingGeometry(.52,.6,40),0xffffff),closing:face(new T.RingGeometry(.53,.6,40),0xffffff)};
  function sign(p,next,order){
   const show=next&&next.eta<2.2&&next.left>-.35;for(const o of [hoop.ring,hoop.closing])o.visible=!!show;if(!show)return;
   const x=next.x,y=next.floor+1.02,k=Math.max(0,next.eta),c=order?order.bad?tints.bad:tints.up:tints.tap,now=k<.13;
@@ -41,7 +32,7 @@ export function makeEffects(scene){
  // Ghost: the same body, as a pale silhouette.
  let ghost=null;
  function makeGhost(){
-  const known=new Set(scene.children),pose=athlete(scene,true),parts=scene.children.filter(o=>!known.has(o)),fadeIn={value:0};
+  const known=new Set(scene.children),pose=athlete(scene),parts=scene.children.filter(o=>!known.has(o)),fadeIn={value:0};
   const m=new T.MeshBasicMaterial({color:0xffffff,transparent:true,fog:false});
   m.onBeforeCompile=s=>{
    s.uniforms.fadeIn=fadeIn;
@@ -52,18 +43,9 @@ export function makeEffects(scene){
   return {pose,parts,blob,fadeIn};
  }
  return {
-  update({p,y,t,dt,camera,next,order,race,flow,ghostRunner}){
-   gilt.opacity=p.boost>0||flow>=.5?.72+.28*Math.sin(t*7):.3;
-   if(line)sign(p,next,order);
-   const show=!line&&!!next&&next.eta<1.05&&next.left>-.2;goal.visible=closing.visible=show;
-   if(show){
-    const x=p.x+Math.sin(p.yaw)*next.left,s=p.s+Math.cos(p.yaw)*next.left,k=Math.max(0,next.eta);
-    goal.position.set(x,p.floor+.035,-s);closing.position.set(x,p.floor+.04,-s);closing.scale.setScalar(1+k*3.4);
-    const c=k<.13?gold:white;goal.material.color.copy(c);closing.material.color.copy(c);closing.material.opacity=.95-k*.6;
-   }
-   for(const [o,i] of [[here,0],[then,1]]){
-    const g=race&&!race.done&&(line?i?null:gates.at(-1):gates[race.next+i]);o.visible=!!g;if(g){o.position.set(g[0],g[2]+.02,-g[1]);o.material.uniforms.time.value=t}
-   }
+  update({p,y,t,camera,next,order,race,flow,ghostRunner}){
+   sign(p,next,order);
+   const g=race.done?null:gates.at(-1);here.visible=!!g;if(g){here.position.set(g[0],g[2]+.02,-g[1]);here.material.uniforms.time.value=t}
    path.unshift([p.x,y+.12,-p.s]);if(path.length>n||path.length>1&&Math.hypot(path[0][0]-path[1][0],path[0][2]-path[1][2])>2)path.length=Math.min(path.length,path.length>n?n:1);
    for(let i=0;i<n;i++){const q=path[Math.min(i,path.length-1)],h=.2*(1-i/n)+.02;pos.set([q[0],q[1]-h,q[2],q[0],q[1]+h,q[2]],i*6)}
    trail.attributes.position.needsUpdate=true;tail.material.uniforms.force.value=p.boost>0?1.6:Math.max(0,flow-.2)*1.25;tail.visible=flow>.2||p.boost>0;

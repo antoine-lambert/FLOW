@@ -33,7 +33,6 @@ function paint(g){
  cell('grille',184,840,184,184,(w)=>{g.fillStyle='#8d7a78';g.fillRect(8,30,w-16,w-60);g.fillStyle='#4c4a62';g.fillRect(18,40,w-36,w-80);g.fillStyle='#20203a';for(let i=0;i<8;i++)g.fillRect(27+i*17,48,9,w-96)});
  cell('fente',368,840,256,184,(w,h)=>{g.strokeStyle='#8f6652';g.lineCap='round';const go=(x,y,a,l)=>{for(let i=0;i<l;i++){g.lineWidth=1+l*.32-i*.3;g.beginPath();g.moveTo(x,y);a+=(r()-.5)*.9;x+=Math.cos(a)*17;y+=Math.sin(a)*17;g.lineTo(x,y);g.stroke();if(r()<.25&&l>5)go(x,y,a+(r()<.5?-1:1),4)}};go(20,h*.5,0,12)});
  cell('feuilles',624,840,200,184,(w,h)=>{for(let i=0;i<30;i++){g.save();g.translate(20+r()*(w-40),20+r()*(h-40));g.rotate(r()*6);g.fillStyle=['#d98a3a','#b9702f','#8f9a45','#e6b04f'][i%4];g.beginPath();g.ellipse(0,0,11,5,0,0,7);g.fill();g.restore()}});
- cell('marelle',824,840,400,184,(w,h)=>{g.strokeStyle='#fffaf0';g.lineWidth=5;g.lineCap='round';const q=54,c=h/2;let x=8,n=1;for(const two of [0,0,1,0,1,0]){for(const y of two?[c-q,c]:[c-q/2]){g.strokeRect(x,y,q,q);text(n++,x+q/2,y+q/2+2,34,'#fffaf0',q,'Arial,sans-serif')}x+=q}g.beginPath();g.arc(x+2,c,q*.62,-1.57,1.57);g.stroke()});
  // Shop windows: a warm room, shelves and goods.
  for(let k=0;k<3;k++)cell('vitrine'+k,1280+k*256,656,256,184,(w,h)=>{
   const back=g.createLinearGradient(0,0,0,h);back.addColorStop(0,'#ffd98f');back.addColorStop(1,'#b8704f');g.fillStyle=back;g.fillRect(0,0,w,h);
@@ -81,31 +80,4 @@ export function pictures(scene){
    mesh.receiveShadow=true;mesh.matrixAutoUpdate=false;scene.add(mesh);return mesh;
   }
  };
-}
-// Small rounded paving stones, on a tile of four metres.
-export function cobbles(g,w,rand){
- const rows=20,q=w/rows,tones=['#cfb097','#bf9f8c','#dcc0a2','#b3948a','#d3b8a4','#c7a68c'];
- g.fillStyle='#8b6a60';g.fillRect(0,0,w,w);
- for(let j=0;j<rows;j++){
-  const n=12+j%3,cuts=Array.from({length:n},(_,i)=>(i+(rand()-.5)*.34+(j%2)*.5)*w/n);
-  for(let i=0;i<n;i++){
-   const x=cuts[i],e=i+1<n?cuts[i+1]:cuts[0]+w,l=e-x-4,h=q-4;
-   for(const o of [0,-w]){
-    const c=q*.3,shape=(x,y,l,h)=>{g.beginPath();g.moveTo(x+c,y);g.arcTo(x+l,y,x+l,y+h,c);g.arcTo(x+l,y+h,x,y+h,c);g.arcTo(x,y+h,x,y,c);g.arcTo(x,y,x+l,y,c);g.fill()};
-    if(!o)g.tone=tones[Math.floor(rand()*tones.length)];
-    g.fillStyle=g.tone;shape(x+o+2,j*q+2,l,h);g.fillStyle='#fff3dc4d';shape(x+o+5,j*q+4,l-9,h*.36);
-   }
-  }
- }
-}
-// Plan of the ground, 60 m wide: distance to the walls, puddles, paved zone, distance to small obstacles.
-export function groundPlan(objects,puddles,zone){
- const n=512,data=new Uint8Array(n*n*4),low=objects.filter(o=>!o.y&&o.kind!=='gate'&&o.kind!=='rail'&&o.look!=='terrasse'),big=low.filter(o=>o.kind==='tower'||o.kind==='stairs'),small=low.filter(o=>!big.includes(o));
- const away=(list,x,s,best)=>{for(const o of list){const a=Math.abs(x-o.x)-o.w/2,b=Math.abs(s-o.s)-o.d/2;if(a>best||b>best)continue;best=Math.min(best,Math.hypot(Math.max(a,0),Math.max(b,0)))}return best};
- for(let j=0,k=0;j<n;j++)for(let i=0;i<n;i++,k+=4){
-  const x=(i+.5)*60/n-30,s=30-(j+.5)*60/n;let wet=0;
-  for(const [px,ps,r,l=1] of puddles){const d=Math.hypot((x-px),(s-ps)/l)/r;if(d<1.4)wet=Math.max(wet,1.4-d)}
-  data[k]=away(big,x,s,3)*85;data[k+1]=wet/1.4*255;data[k+2]=Math.max(0,Math.min(255,127.5+zone(x,s)*64));data[k+3]=away(small,x,s,1.5)*170;
- }
- const t=new T.DataTexture(data,n,n);t.minFilter=t.magFilter=T.LinearFilter;t.needsUpdate=true;return t;
 }

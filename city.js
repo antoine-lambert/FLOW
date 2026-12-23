@@ -1,14 +1,14 @@
 // Moving through stacked floors: what lies ahead, and which move answers it.
-import {objects,inside,ray,plan,daring,reachOf,climbReach,line,clamp,limit} from './arena.js';
-const supports=objects.filter(o=>o.kind==='tower'||o.kind==='stairs');
-const topAt=(o,s)=>o.y+(o.kind==='stairs'?o.h*clamp((s-o.s)/o.d+.5,0,1):o.h);
+import {objects,inside,ray,plan,daring,reachOf,climbReach,clamp,limit} from './arena.js';
+const supports=objects.filter(o=>o.kind==='tower');
+const topAt=o=>o.y+o.h;
 // Height of the floor under a point, for someone standing at height f.
 export function surface(x,s,f,up=.35){
  let y=0;
- for(const o of supports)if(inside(x,s,o)){const t=topAt(o,s);if(t<=f+up&&t>y)y=t}
+ for(const o of supports)if(inside(x,s,o)){const t=topAt(o);if(t<=f+up&&t>y)y=t}
  return y;
 }
-const blocks=(o,s,f)=>topAt(o,s)>f+.35&&o.y<f+1.9;
+const blocks=(o,s,f)=>topAt(o)>f+.35&&o.y<f+1.9;
 export const solid=(x,s,f,r=0)=>objects.find(o=>inside(x,s,o,r)&&blocks(o,s,f));
 // How deep a point sits in the walls around it, with the runner's width.
 function depth(x,s,f){
@@ -46,7 +46,7 @@ export function above(p,range=9.5){
  for(const o of supports){
   const rise=o.y+o.h-p.floor;if(rise<1.7||rise>2.75||o.y<p.floor+1.9)continue;
   const hit=ray(p.x,p.s,dx,ds,o);if(!hit||hit.a<.6||hit.a>range||best&&hit.a>best.a)continue;
-  best={...hit,b:{...o,h:rise},trigger:climbReach(p.v)};
+  best={...hit,b:{...o,h:rise},trigger:climbReach(p.v),quick:true};
  }
  return best;
 }
@@ -54,22 +54,23 @@ export const roofed=(x,s,f)=>supports.some(o=>o.y>=f+1.9&&o.y<f+3.2&&inside(x,s,
 function meet(p,dx,ds,o,f,d){
  const hit=ray(p.x,p.s,dx,ds,o)??{a:d,end:d,axis:'x'},top=o.y+o.h-f;
  const block={...hit,b:o,block:true,trigger:-1};
- if(Math.abs(f-p.floor)>.2||o.kind==='post'||o.kind==='stairs')return block;
+ if(Math.abs(f-p.floor)>.2||o.kind==='post')return block;
  if(o.kind==='tower'){
   if(top<=1)return {...hit,b:o,leap:true,land:o.y+o.h,far:d+.95,trigger:1.3};
-  const b={...o,h:top};return {...hit,b,trigger:line?climbReach(p.v):1.84,block:top<1.7||top>2.75,wall:o.y<f+.1&&top>1.4};
+  const b={...o,h:top};return {...hit,b,trigger:climbReach(p.v),block:top<1.7||top>2.75,wall:o.y<f+.1&&top>1.4};
  }
  if(Math.abs(o.y-f)>.2)return block;
- return {...hit,b:o,trigger:reachOf(o,p,dx,ds)};
+ return {...hit,b:o,trigger:reachOf(o,p)};
 }
 function edge(p,at,out,dx,ds,d,f){
- const from=supports.find(o=>inside(at(d-.12),at(d-.12,1),o)&&Math.abs(topAt(o,at(d-.12,1))-f)<.1)??objects[0];
+ const from=supports.find(o=>inside(at(d-.12),at(d-.12,1),o)&&Math.abs(topAt(o)-f)<.1)??objects[0];
  const base={a:d,end:d,axis:'x',b:from,trigger:.5};
- // Another roof within reach (on the line, always for a tired runner too: nobody stays stuck at an edge), or a wall to catch across the gap.
- if(!p.low)for(let L=d+.3;L<d+Math.min(p.boost>0?6.9:5,.62*(line?Math.max(6,p.v):p.v)+.3);L+=.08){
+ // Another roof within reach (always for a tired runner too: nobody stays stuck at an edge), or a wall to catch across the gap.
+ if(!p.low)for(let L=d+.3;L<d+Math.min(p.boost>0?6.9:5,.62*(Math.max(6,p.v))+.3);L+=.08){
   if(out(L+.5))break;
   const o=solid(at(L),at(L,1),f+.72);
-  if(o){
+  // A deck overhead is a ceiling, not a wall to catch.
+  if(o&&o.y<f+1.9){
    const top=o.y+o.h-f,hit=ray(p.x,p.s,dx,ds,o);
    if(hit&&o.kind==='tower'&&top>1.7&&top<2.75&&L-d<2.75&&p.v>3.4)return {...hit,b:{...o,h:top},trigger:hit.a-d+.42,arm:true};
    break;
@@ -79,7 +80,7 @@ function edge(p,at,out,dx,ds,d,f){
  }
  // Otherwise go down, landing as far as this speed allows.
  // A surge carries further and allows falls that are refused otherwise.
- const surge=p.boost>0&&p.v>7,most=p.v<4.2&&!line?Math.max(1.1,.55*p.v-.3):surge?10.5:5.6;
+ const surge=p.boost>0&&p.v>7,most=surge?10.5:5.6;
  // First look for a landing with room to run on, then for any landing.
  for(const room of [1.7,.35])for(let r=most;r>1;r-=.15){
   const x=at(d+r),s=at(d+r,1);if(out(d+r+room))continue;
@@ -101,9 +102,9 @@ function runway(p,dx,ds,least,most,land,room){
 export function choose(p,hit,dx,ds){
  const f=p.floor,v=p.v,pace=clamp(v/7.95,0,1);
  if(hit.leap||hit.down){
-  const length=hit.far,common={target:hit.b,entry:v,pace,x:p.x,s:p.s,dx,ds,yaw:p.yaw,from:p.yaw,side:hit.b.id%2?1:-1,wall:null,down:!!hit.down,
-   tx:p.x+dx*length,ts:p.s+ds*length,length,t:0,modern:true,land:hit.land};
-  if(line&&v>=4.2){
+  const length=hit.far,common={target:hit.b,entry:v,pace,x:p.x,s:p.s,dx,ds,yaw:p.yaw,from:p.yaw,side:hit.b.id%2?1:-1,down:!!hit.down,
+   tx:p.x+dx*length,ts:p.s+ds*length,length,t:0,land:hit.land};
+  if(v>=4.2){
    // The run goes on through the air: distance and time follow from speed and height, with one gravity for all.
    const fall=hit.leap?f-hit.land:hit.fall,bold=p.bold&&daring(p,hit),low=fall>1.5;
    let type=bold?low?'dropflip':'flip':'leap',time=type==='dropflip'?.78*Math.sqrt(fall/2.08):bold?.7:low?.22+.36*Math.sqrt(fall):.56,keep=bold?.95:.97;
@@ -129,33 +130,14 @@ export function choose(p,hit,dx,ds){
   a.land=f+hit.b.h;
   return hit.block||solid(a.tx,a.ts,a.land,.27)?null:a;
  }
- if(a.type!=='tictac'&&hit.block)return null;
+ if(hit.block)return null;
  // Land on a floor that exists, shortening the flight when needed.
- const past=a.type==='tictac'?1.6:Math.max(hit.a,hit.end)+.62;
+ const past=Math.max(hit.a,hit.end)+.62;
  for(let L=a.length;L>=past;L-=.12){
   const x=a.x+a.dx*L,s=a.s+a.ds*L,h=surface(x,s,f,.1);
   if(h<f-1.25||surface(x+a.dx*.2,s+a.ds*.2,f,.1)<h-.3||solid(x,s,h,.27)||Math.max(Math.abs(x),Math.abs(s))>limit)continue;
-  if(line&&L<a.length)a.duration=Math.max(a.duration*.82,a.duration*L/a.length);
+  if(L<a.length)a.duration=Math.max(a.duration*.82,a.duration*L/a.length);
   a.length=L;a.tx=x;a.ts=s;a.land=h;a.fall=h-f;return a;
  }
  return null;
-}
-// How far the camera can go from the runner's head before a building gets in the way (0 to 1).
-export function sight(x,s,y,cx,cs,cy){
- let k=1;
- for(const o of supports){
-  if(o.kind==='stairs'){
-   for(let u=.04;u<k;u+=.04){const q=s+(cs-s)*u;if(inside(x+(cx-x)*u,q,o,.2)&&y+(cy-y)*u<topAt(o,q)+.2)k=u}
-   continue;
-  }
-  // Keep clear of awnings, unless the runner is already against the wall.
-  const r=Math.max(.28,Math.min(.55,Math.max(Math.abs(x-o.x)-o.w/2,Math.abs(s-o.s)-o.d/2)-.02));let a=0,b=1;
-  for(const [p,q,lo,hi] of [[x,cx,o.x-o.w/2-r,o.x+o.w/2+r],[s,cs,o.s-o.d/2-r,o.s+o.d/2+r],[y,cy,o.y-r,o.y+o.h+r]]){
-   const d=q-p;
-   if(Math.abs(d)<1e-6){if(p<lo||p>hi)b=-1;continue}
-   const u=(lo-p)/d,v=(hi-p)/d;a=Math.max(a,Math.min(u,v));b=Math.min(b,Math.max(u,v));
-  }
-  if(a<b&&a<k)k=a;
- }
- return k;
 }

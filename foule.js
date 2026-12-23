@@ -4,8 +4,7 @@ import * as T from './three.module.min.js';
 import {clips,pace,data} from './gestes-foule.js';
 import {cel,light} from './cel.js';
 import {sunPlan} from './lumiere.js';
-import {objects,city,line} from './arena.js';
-import {lineTables,along} from './toits.js';
+import {objects,along,level,tables} from './niveau.js';
 import {solid} from './city.js';
 const PI=Math.PI,clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),smooth=(a,b,x)=>{const k=clamp((x-a)/(b-a),0,1);return k*k*(3-2*k)};
 const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
@@ -108,7 +107,7 @@ const skin=`attribute vec3 bone;attribute vec2 zone;attribute vec4 clip;attribut
   if(abs(turn)>.001){vec3 n=(joint0(1.,a,b,k)*vec4(0.,.55,0.,1.)).xyz;float c=cos(turn),s=sin(turn);mat4 r=mat4(c,0.,-s,0.,0.,1.,0.,0.,s,0.,c,0.,0.,0.,0.,1.);r[3].xyz=n-mat3(r)*n;pose0=r*pose0;}
  }`;
 export function makeCrowd(scene){
- const {table,height}=poses(),clock={value:0},[g,low]=body(),most=48;
+ const {table}=poses(),clock={value:0},[g,low]=body(),most=48;
  const sheet=()=>Object.fromEntries(['mat','clip','tints','look'].map(k=>[k,new T.InstancedBufferAttribute(new Float32Array(most*(k==='mat'?16:4)),k==='mat'?16:4).setUsage(T.DynamicDrawUsage)]));
  // Far away, the same bodies without ink, faces or cast shadow.
  const spec=sheet(),plain=sheet(),bare=low.clone();for(const k in low.attributes)bare.setAttribute(k,low.attributes[k]);for(const k of ['clip','tints','look'])bare.setAttribute(k,plain[k]);
@@ -139,7 +138,7 @@ export function makeCrowd(scene){
  const spot=new T.InstancedMesh(new T.CircleGeometry(.36,16).rotateX(-PI/2),new T.ShaderMaterial({transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-3,
   vertexShader:'varying vec2 at;void main(){at=position.xz/.36;gl_Position=projectionMatrix*viewMatrix*(modelMatrix*instanceMatrix*vec4(position.x,.012,position.z,1.));}',fragmentShader:'varying vec2 at;void main(){gl_FragColor=vec4(.07,.04,.12,.42*smoothstep(1.,.15,length(at)));}'}),most);
  spot.instanceMatrix=spec.mat;spot.frustumCulled=false;spot.renderOrder=4;scene.add(spot);
- const folk=cast_(line?'toits':city?'ville':'place',height);
+ const folk=cast_();
  const m=new T.Matrix4(),q=new T.Quaternion(),e=new T.Euler(),v=new T.Vector3(),k=new T.Vector3(),view=new T.Vector3(),blocks=objects.filter(o=>o.kind==='tower'||o.kind==='wall'||o.kind==='gate');
  const sun=sunPlan.map(a=>a/Math.hypot(...sunPlan));
  // Is this point in the sun? Obstacles are boxes.
@@ -147,16 +146,12 @@ export function makeCrowd(scene){
   for(const o of blocks){let a=.05,b=60;const y0=o.y||0;for(const [p,d,lo,hi] of [[x,sun[0],o.x-o.w/2,o.x+o.w/2],[s,sun[1],o.s-o.d/2,o.s+o.d/2],[y,sun[2],y0+(o.kind==='gate'?1.3:0),y0+o.h]]){const u=(lo-p)/d,w=(hi-p)/d;a=Math.max(a,Math.min(u,w));b=Math.min(b,Math.max(u,w))}if(a<b)return 0}
   return 1;
  }
- let turn=0,shown=[];
+ let shown=[];
  function update(p,t,dt,camera){
-  clock.value=t;camera.getWorldDirection(view);let n=0,n2=0;turn++;shown=[];
+  clock.value=t;camera.getWorldDirection(view);let n=0,n2=0;shown=[];
   const vx=Math.sin(p.yaw)*p.v,vs=Math.cos(p.yaw)*p.v;
-  folk.forEach((f,i)=>{
-   if(f.path){
-    // Follow the route; stop for a moment when the runner cuts it.
-    const near=Math.hypot(p.x-f.x,p.s-f.s)<1.5&&Math.abs(p.floor-f.y)<1.2;f.pace+=((near?.25:1)-f.pace)*Math.min(1,dt*5);
-    f.at+=f.speed*f.pace*dt;f.phase+=f.rate*f.pace*dt;const [x,s,a]=f.path(f.at);f.yaw+=wrap(a-f.yaw)*Math.min(1,dt*3.5);f.hx=x+Math.cos(f.yaw)*f.aside;f.hs=s-Math.sin(f.yaw)*f.aside;
-   }else f.phase+=f.rate*dt;
+  folk.forEach(f=>{
+   f.phase+=f.rate*dt;
    const dx=f.hx+f.ox-p.x,ds=f.hs+f.os-p.s,level=Math.abs(p.y-f.y)<1.9;
    if(!f.fixed){
     // Step out of the way: look at the closest approach within the next half second.
@@ -180,13 +175,12 @@ export function makeCrowd(scene){
     const go=1-Math.exp(-rush*dt);f.ox+=clamp(tx-f.ox,-1,1)*go;f.os+=clamp(ts-f.os,-1,1)*go;
    }
    f.x=f.hx+f.ox;f.s=f.hs+f.os;
-   const cx=f.x-camera.position.x,cy=f.y+.9-camera.position.y,cz=-f.s-camera.position.z,far=Math.hypot(cx,cy,cz)*(line?.6:1),front=cx*view.x+cy*view.y+cz*view.z;
+   const cx=f.x-camera.position.x,cy=f.y+.9-camera.position.y,cz=-f.s-camera.position.z,far=Math.hypot(cx,cy,cz)*.6,front=cx*view.x+cy*view.y+cz*view.z;
    const away=Math.hypot(f.x-p.x,f.s-p.s),side=wrap(Math.atan2(p.x-f.x,p.s-f.s)-f.yaw);
    const want=away<8&&Math.abs(p.y-f.y)<4&&Math.abs(side)<2.3?-clamp(side,-1.15,1.15):0;f.look+=(want-f.look)*Math.min(1,dt*(want?7:2.5));
    if(solid(f.x,f.s,f.y,.16)){f.ox*=.85;f.os*=.85}
    if(far>46||front<-1.2||far<.95)return;const to=far<17?spec:plain,at=far<17?n++:n2++;
-   if(f.sun===undefined||(f.path&&(turn+i)%14===0)){const l=f.shaded?0:lit(f.x,f.s,f.y+.7);f.sunny=l;f.sun??=l}
-   f.sun+=(f.sunny-f.sun)*Math.min(1,dt*6);
+   f.sun??=f.shaded?0:lit(f.x,f.s,f.y+.7);
    m.compose(v.set(f.x,f.y,-f.s),q.setFromEuler(e.set(0,-f.yaw,0)),k.setScalar(f.size)).toArray(to.mat.array,at*16);
    const c=clips[f.clip];to.clip.setXYZW(at,c.first,c.n,((f.phase%1)+1)%1,0);to.tints.setXYZW(at,...f.tints);to.look.setXYZW(at,f.look,f.mask,f.sun*(1-smooth(14.5,17,far)),0);shown.push(f);
   });
@@ -195,7 +189,7 @@ export function makeCrowd(scene){
  return {update,folk,get shown(){return shown}};
 }
 // Who is where. Places are checked against the obstacles by outils/verifier-foule.mjs.
-export function cast_(level,height){
+export function cast_(){
  let seed=5179;const r=()=>(seed=(seed*16807)%2147483647)/2147483647,pick=a=>a[Math.floor(r()*a.length)],folk=[];
  const tops=[0xf26b4e,0x2f9a94,0xffd27a,0xf4efe6,0x5a86c8,0xf08aa8,0x86a860,0x3b4a78,0xe9a44c],legs=[0x35477a,0xe6d2b0,0x4a4458,0x7a8fb5,0xf2ead9,0x6b5a4a,0x2f6f73],hairs=[0x241a24,0x4a2c22,0x8a5a30,0xd9a95a,0xb8b4bc,0x6a3028],skins=[0xe9b088,0xe0a478,0xb87850,0x8a5238,0x6b3d2c,0xefbc94];
  function person(x,s,y,yaw,clip,o={}){
@@ -211,33 +205,7 @@ export function cast_(level,height){
  }
  // Two people at a table, facing each other.
  function table([x,s,y,shaded]){person(x-.78,s,y,PI/2,pick(['chat','sit']),{fixed:true,shaded});person(x+.78,s,y,-PI/2,pick(['chat','chat','sit']),{fixed:true,shaded})}
- function walker(points,start,aside=0,o){
-  const legs0=[];let total=0;points.forEach((a,i)=>{const b=points[(i+1)%points.length],l=Math.hypot(b[0]-a[0],b[1]-a[1]);legs0.push([a,b,l,total]);total+=l});
-  const f=person(...points[0],points.y||0,0,pick(['stroll','walk']),o);f.speed=pace[f.clip]*f.size;f.rate=STEP;f.at=start*total;f.pace=1;
-  f.path=d=>{d=((d%total)+total)%total;const [a,b,l,from]=legs0.findLast(q=>q[3]<=d+1e-9),u=l?(d-from)/l:0,yaw=Math.atan2(b[0]-a[0],b[1]-a[1]);return [a[0]+(b[0]-a[0])*u,a[1]+(b[1]-a[1])*u,yaw]};f.aside=aside;
-  [f.hx,f.hs,f.yaw]=f.path(f.at);return f;
- }
- const back=(...p)=>[...p,...p.slice(1,-1).reverse()];
- if(level==='toits'){
-  for(const t of terraces)table(t);
-  for(const [x,s,y,a,c,o] of [[2.5,3.4,4.2,PI,'talk'],[3.4,3.1,4.2,-PI/2-.4,'arms'],[29,4.6,4.2,PI,'phone',{wear:['telephone']}],[41.5,4.2,3.9,PI-.4,'arms'],[56,3.6,3.9,PI,'talk'],[84,3.8,4.4,PI,'phone',{wear:['telephone']}],[94,5,4.4,PI,'arms'],[116,3.6,4.4,PI-.5,'talk'],[117,3.2,4.4,-PI/2-.5,'arms'],[131,4,4.4,PI,'arms'],[191.4,3.4,4.5,PI,'talk',{wear:['tablier'],woman:false}],[222,3.7,4.5,PI+.4,'arms'],[232,4,4.5,PI,'phone',{wear:['telephone']}],[248.6,4,7.2,PI,'talk'],[260,3.6,7.2,PI,'arms'],[267.5,3.8,7.8,PI,'phone',{wear:['telephone']}],[291.6,3.6,10.2,PI,'arms'],[301,3.8,10.2,PI,'talk'],[321,3.2,7,PI,'talk'],[324.6,3.4,7,PI+.4,'arms'],[326.4,2.9,7,-PI/2-.5,'talk']])person(along(x),s,y,a,c,o);
- }else if(level==='ville'){
-  for(const t of terraces)table(t);
-  person(10.52,-19,0,-PI/2,'arms',{fixed:true,woman:false,wear:['tablier']});
-  person(-5.9,-14.7,0,.9,'talk');person(-5.1,-14,0,.9+PI,'arms');person(-15.6,-13.6,0,2.6,'phone',{wear:['telephone']});
-  person(5.2,-13.55,0,PI-.3,'talk',{woman:true,wear:['tablier']});person(26,-28.9,0,PI,'rail');person(-12.6,-28.9,0,PI,'rail');person(-28.9,13,0,-PI/2,'rail');
-  person(-26.3,4.2,6.6,-PI/2,'phone',{wear:['telephone']});person(12.4,24.8,7,.4,'arms');
-  walker(back([9.5,6],[9.5,26.4]),.1);walker(back([-5.42,-3.4],[-5.42,5.6]),.3);
-  const square=[[-8,-14.9],[-19.4,-14.6],[-19.4,-18.6],[-9,-18.6]];walker(square,.2);walker(square,.72);walker([...square].reverse(),.5);
-  walker(back([-24,-28.1],[-6,-28.1]),.6);walker(back([-24,-28.1],[-6,-28.1]),.6,.72);walker(back([24,28.4],[-24,28.4]),.35);walker(back([28.2,-26],[28.2,12]),.2);
- }else{
-  for(const [x,s,a] of [[-9,-28.9,PI],[13,28.9,0],[-28.9,8,-PI/2],[28.9,-14,PI/2]])person(x,s,0,a,'rail');
-  person(24.6,24.4,0,.7,'talk');person(25.4,25.1,0,.7+PI,'arms');person(-24.9,-25.4,0,.5,'phone',{wear:['telephone']});
-  const tour=back([-7,-27.9],[-27.9,-27.9],[-27.9,27.9],[27.9,27.9],[27.9,-27.9],[7,-27.9]);walker(tour,.02);walker(tour,.02,.72);walker(tour,.4);walker(tour,.2);walker(tour,.62);walker(tour,.86);
- }
+ for(const t of tables)table(t);
+ for(const [x,s,y,a,c,o] of level.folk)person(along(x),s,y,a*PI,c,o??(c==='phone'?{wear:['telephone']}:undefined));
  return folk;
 }
-// Double steps per second in the recorded walks.
-const STEP=.75;
-// Tables: [x, s, floor, under a parasol].
-export const terraces=line?lineTables:[[-16.4,19.25,0,0],[-13.8,19.25,0,0],[24.6,5.6,4.8,1],[24.6,8.6,4.8,1],[7.3,-21.2,0,1],[7.3,-24,0,1]];

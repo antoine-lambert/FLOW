@@ -1,7 +1,7 @@
 // Café terraces, the ice-cream cart and what is served on them. Food models by Kenney (CC0).
 import * as T from './three.module.min.js';
 import {models,data} from './objets.js';
-import {terraces} from './foule.js';
+import {tables} from './niveau.js';
 const chalk=0xfff3d9,navy=0x283757,iron=0x2d3a4e,wood=0xc98148;
 const made=new Map();let view;
 export function food(name){
@@ -21,7 +21,7 @@ export function dressTerraces({box,pole,shape,serve,rand,pick,art}){
   for(const b of [-1,1])box(x-way*.2,y+.66,s+b*.17,.03,.44,.03,iron,way*.1);
   box(x-way*.22,y+.83,s,.035,.15,.39,c,way*.1);box(x-way*.21,y+.65,s,.03,.07,.36,c,way*.1);
  }
- for(const [i,[x,s,y,shaded]] of terraces.entries()){
+ for(const [i,[x,s,y,shaded]] of tables.entries()){
   const c=[0xe4573d,0x2b8f8c,0xffb84a][(i>>1)%3];
   pole(x,y+.74,s,.72,.035,.72,chalk);pole(x,y+.38,s,.06,.7,.06,iron);pole(x,y+.025,s,.4,.05,.4,iron);
   chair(x-.78,y,s,1,c);chair(x+.78,y,s,-1,c);

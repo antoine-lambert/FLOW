@@ -1,0 +1,29 @@
+// A level is one line, seen from the side: the runner goes east along s = 0.
+// ?niveau=port opens another level than the first one. Each level file only holds its own places and colours.
+import {toits} from './toits.js';
+import {port} from './port.js';
+export const levels=[toits,port];
+const wanted=typeof location!=='undefined'?/niveau=(\w+)/.exec(location.search)?.[1]:null;
+export const level=levels.find(l=>l.id===wanted)??levels[0];
+export const following=levels[(levels.indexOf(level)+1)%levels.length];
+// Lengths added inside some roofs after the first sketch, so that long moves have room: [from, metres].
+export const along=x=>(level.added??[]).reduce((v,[at,more])=>x>at?v+more:v,x);
+const blocks=[],props=[],posts=[];
+const size={wall:[.62,2.9,.98],rail:[.18,2.9,1.12],bench:[.7,2.9,.53],garden:[1.05,2.9,.78],pool:[2.4,3.2,.12],gate:[1.05,3.3,2.52]};
+const bulk={cheminee:[.9,.9,1.6],clim:[1.2,.9,1.1],terrasse:[2.1,1,1],arbre:[.5,.5,3],palmier:[.5,.5,3],glacier:[.7,1.9,1]};
+level.build({
+ roof:(a,b,top,look,y=0)=>blocks.push([a,b,-1.3,6.5,y,top,look]),
+ deck:(a,b,top)=>blocks.push([a,b,-1.3,1.9,top-.18,top,'passerelle']),
+ cargo:(a,b,n)=>{for(let i=0;i<n;i++)blocks.push([a,b,-1.3,1.5+(i%2)*.1,i*2.4,(i+1)*2.4,'conteneur'])},
+ put:(y,list)=>{for(const [x,kind] of list)props.push([x,kind,y])},
+ extra:(y,list)=>{for(const [x,s,look] of list)posts.push([x,s,y,look])}
+});
+export const objects=[
+ ...blocks.map(([a,b,c,d,y,top,look])=>({x:(along(a)+along(b))/2,s:(c+d)/2,w:along(b)-along(a),d:d-c,y,h:top-y,kind:'tower',look})),
+ ...props.map(([x,kind,y])=>({x:along(x),s:0,w:size[kind][0],d:size[kind][1],y,kind,h:size[kind][2],look:kind})),
+ ...posts.map(([x,s,y,look])=>({x:along(x),s,w:bulk[look][0],d:bulk[look][1],y,h:bulk[look][2],kind:'post',look}))
+].map((o,id)=>({id,...o}));
+export const saltos=level.saltos.map(along);
+// Times are taken here; the last one is the finish.
+export const marks=level.marks.map(([x,y])=>[along(x),0,y]);
+export const tables=posts.filter(p=>p[3]==='terrasse').map(([x,s,y])=>[along(x),s,y,1]);

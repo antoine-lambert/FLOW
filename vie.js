@@ -1,14 +1,9 @@
 import * as T from './three.module.min.js';
 import {mergeGeometries} from './merge.js';
 import {cel} from './cel.js';
-import {along} from './toits.js';
+import {along,level} from './niveau.js';
 // Small life around the runner: dust under the feet, pigeons that take off, petals in the wind.
-const flocks={
- toits:[[9,1.8,4.2],[47.5,2.4,3.9],[90,3,4.4],[127,2,4.4],[153,.3,2.4],[231,2.6,4.5],[255,2.4,7.2],[299,2,10.2]].map(([x,...o])=>[along(x),...o]),
- ville:[[2.6,-6.4,2.4],[-3.4,12.8,4.2],[-14.6,-7.4,6.6],[-21.2,-1.6,9],[17.4,11.8,4.8],[3.4,-23.6,0],[-20.4,3,6.6],[13,19,7]],
- place:[[3.4,-17.4,0],[-5.4,-13.4,0],[5.4,6.2,0],[-15,2.4,0],[15,14.6,0],[-6,24,0]]
-};
-export function makeLife(scene,level){
+export function makeLife(scene){
  const m=new T.Matrix4(),q=new T.Quaternion(),e=new T.Euler(),v=new T.Vector3(),k=new T.Vector3();
  const paint=(g,c)=>{const col=new T.Color(c),n=g.attributes.position.count,a=new Float32Array(n*3);for(let i=0;i<n;i++)col.toArray(a,i*3);g.setAttribute('color',new T.BufferAttribute(a,3));return g};
  const swarm=(g,count,extra={})=>{const o=new T.InstancedMesh(g,cel({vertexColors:true,...extra}),count);o.frustumCulled=false;o.instanceMatrix.setUsage(T.DynamicDrawUsage);scene.add(o);return o};
@@ -22,7 +17,7 @@ export function makeLife(scene,level){
  const part=(g,x,y,z,sx,sy,sz,c)=>paint(g.clone().scale(sx,sy,sz).translate(x,y,z),c),ball=new T.IcosahedronGeometry(1,1);
  const body=mergeGeometries([part(ball,0,.1,0,.062,.06,.115,0x8d95b0),part(ball,0,.185,-.1,.036,.042,.04,0x4d7d86),part(new T.BoxGeometry(),0,.1,.155,.06,.014,.12,0x5d6480),part(new T.BoxGeometry(),0,.18,-.145,.012,.012,.03,0xffb86a)]);
  const wing=paint(new T.BoxGeometry(.22,.012,.11).translate(.11,0,0),0xb9bfd4);
- const birds=[];for(const [x,s,y] of flocks[level])for(let i=0;i<4;i++){const a=i*1.9+x;birds.push({hx:x+Math.sin(a)*.75,hs:s+Math.cos(a)*.75,hy:y,yaw:a*2.3,away:0,seed:i*7.1+x})}
+ const birds=[];for(const [at,s,y] of level.pigeons)for(let i=0;i<4;i++){const x=along(at),a=i*1.9+x;birds.push({hx:x+Math.sin(a)*.75,hs:s+Math.cos(a)*.75,hy:y,yaw:a*2.3,away:0,seed:i*7.1+x})}
  for(const b of birds)Object.assign(b,{x:b.hx,s:b.hs,y:b.hy});
  const bodies=swarm(body,birds.length),wings=swarm(wing,birds.length*2);
  // Petals

@@ -147,14 +147,14 @@ export function makeSound(){
   toggleTune(){tune=!tune;keep();api.unlock();if(ctx)to(music.gain,tune?.5:0,.15);return tune},
   sleep(hidden){if(ctx&&on)(hidden?ctx.suspend():ctx.resume()).catch(()=>{})},
   step:guard((ground,pace,side)=>{play(ground,.1+.26*pace,.94+.12*pace,side*.14)}),
-  // Contacts are cued on the progress of the move, so that slow motion keeps them in time.
+  // Contacts are cued on the progress of the move.
   move:guard((name,p,ground)=>{
    const a=p.action,type=a.type,what=a.target?props[a.target.kind]??looks[a.target.look]??'stone':'stone',heavy=['flip','sideflip','twist','gainer','dropflip','leap','drop'].includes(type);
    play(ground,.34,.86);play('whoosh',heavy?.4:.2,heavy?.8:1.15);cues=[];
    const hands=(u,gap=.05)=>{for(const [k,s] of [[0,-.16],[gap,.16]])cues.push([u+k,()=>{play('slap',.42,1,s);play(what,.2,1.25,s);if(a.target?.kind==='rail')play('ring',.3,1,s)}])};
    const foot=(u,g=.34,m=what)=>cues.push([u,()=>play(m,g,1)]);
-   ({kong:()=>hands(.34,.02),speed:()=>hands(.31,1),lazy:()=>hands(.34,.12),rail:()=>hands(.34),reverse:()=>hands(.33,.1),dash:()=>hands(.49,.03),split:()=>hands(.28,.03),wheel:()=>hands(.33,.08),
-     step:()=>{hands(.3,1);foot(.44)},tictac:()=>foot(.36,.45),climb:()=>{hands(.28,.03);foot(.42,.24);foot(.52,.2);foot(.8,.28)},slide:()=>cues.push([.16,()=>play('scrape',.4)]),
+   ({kong:()=>hands(.34,.02),speed:()=>hands(.31,1),lazy:()=>hands(.34,.12),dash:()=>hands(.49,.03),
+     step:()=>{hands(.3,1);foot(.44)},climb:()=>{hands(.28,.03);foot(.42,.24);foot(.52,.2);foot(.8,.28)},slide:()=>cues.push([.16,()=>play('scrape',.4)]),
      drop:()=>cues.push([.54,()=>{play('thud',.75);play('roll',.6)}]),gainer:()=>cues.push([.4,()=>play('whoosh',.3,1.25)]),dropflip:()=>cues.push([.4,()=>play('whoosh',.3,1.2)]),
      flip:()=>cues.push([.4,()=>play('whoosh',.28,1.3)]),sideflip:()=>cues.push([.4,()=>play('whoosh',.28,1.3)]),twist:()=>cues.push([.35,()=>play('whoosh',.32,1.35)])})[type]?.();
    cues.sort((x,y)=>x[0]-y[0]);
@@ -172,14 +172,13 @@ export function makeSound(){
   beep:guard(last=>bell(last?81:69,.13,0,last?.4:.14)),
   pick:guard(()=>bell(76,.07,0,.12)),
   gate:guard(n=>{bell(n%2?76:79,.08,0,.16,'sine');bell(n%2?84:88,.09,.09,.3,'sine')}),
-  summit:guard(()=>[60,67,72,76,79,84].forEach((m,i)=>bell(m,.1,i*.09,.6))),
   finish:guard(won=>(won?[69,72,76,81,84,88]:[72,76,79]).forEach((m,i)=>bell(m,.12,i*.1,.55))),
   reset(){cues=[];breath=0},
   // Menus put the tune behind a door.
   hush(value){
    if(!ctx||quiet===value)return;quiet=value;to(town.gain,value?.25:1,.2);if(value)to(tone.frequency,420,.15);tick=0;
   },
-  update(dt,p,{flow,auto,racing,slow,hunt=0}){
+  update(dt,p,{flow,hunt=0}){
    if(!live())return;
    to(hum.gain,.005*Math.sign(hunt)+.085*hunt*hunt,.12);
    const a=p.action,speed=clamp((a?a.entry:p.v)/8.6);
@@ -189,11 +188,11 @@ export function makeSound(){
    if((call-=dt)<0){call=4+Math.random()*8;const pan=Math.random()*1.6-.8,base=100+Math.random()*7,n=2+Math.floor(Math.random()*3);
     for(let i=0;i<n;i++){const o=ctx.createOscillator(),g=ctx.createGain(),w=ctx.createStereoPanner(),at=ctx.currentTime+i*.13;w.pan.value=pan;o.frequency.setValueAtTime(hz(base),at);o.frequency.exponentialRampToValueAtTime(hz(base+4),at+.03);o.frequency.exponentialRampToValueAtTime(hz(base-5),at+.09);g.gain.setValueAtTime(0,at);g.gain.linearRampToValueAtTime(.022,at+.015);g.gain.linearRampToValueAtTime(0,at+.1);o.connect(g).connect(w).connect(town);o.start(at);o.stop(at+.12)}}
    if((tick-=dt)>0)return;tick=.1;
-   const high=clamp(p.floor/11),feel=auto?.5:flow;
+   const high=clamp(p.floor/11),feel=flow;
    if(!mix.pad)return;
    to(wind.gain,.01+.03*high+.09*speed**2.2*(a?1.35:1),.15);to(windTone.frequency,350+1500*speed**1.5+300*high,.15);to(cicada.gain,.2*(1-.75*high),.6);
-   to(tone.frequency,slow?520:p.started?2200+13000*ramp(speed+feel*.5,.2,1):900,slow?.03:.35);
-   const levels={pad:1.35-.3*feel,bass:p.started?.5+.25*ramp(speed,.2,.8):0,perc:2.6*ramp(speed,.25,.75),beat:.55*Math.max(ramp(feel,.08,.3),racing&&p.started?.55*ramp(speed,.3,.8):0),pluck:2.1*ramp(feel,.28,.5),lead:1.9*ramp(feel,.6,.82)};
+   to(tone.frequency,p.started?2200+13000*ramp(speed+feel*.5,.2,1):900,.35);
+   const levels={pad:1.35-.3*feel,bass:p.started?.5+.25*ramp(speed,.2,.8):0,perc:2.6*ramp(speed,.25,.75),beat:.55*Math.max(ramp(feel,.08,.3),p.started?.55*ramp(speed,.3,.8):0),pluck:2.1*ramp(feel,.28,.5),lead:1.9*ramp(feel,.6,.82)};
    for(const n in levels)to(mix[n].gain,levels[n],.45);
   }
  };
