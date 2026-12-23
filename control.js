@@ -1,0 +1,72 @@
+import {footfall,takeOff,airborne,fallSpeed,rollExit} from './motion.js';
+import {wrap,clamp,findObstacle,advance,plan,limit,objects,inside} from './arena.js';
+const stops=[[0,25],[20,25],[20,-25],[-20,-25],[-20,25],[0,25],[0,-25],[10,-25],[10,25],[-10,25],[-10,-25],[0,-25]];
+const ease=x=>1-Math.exp(-x);
+export const spawn=(modern=true)=>({modern,x:0,s:-26.7,v:0,vx:0,stride:1.55,push:0,yaw:0,turn:0,phase:0,prepare:0,land:0,action:null,floor:0,top:null,started:false,way:0,dist:0,stall:0});
+export function travel(p,dt,drive,angle,auto){
+ const oldX=p.x,oldS=p.s,oldYaw=p.yaw,oldV=p.v;
+ p.land=Math.max(0,p.land-dt*4.8);
+ if(p.fall)p.since+=dt;
+ if(p.crouch)p.crouch*=Math.exp(-14*dt);
+ let begin,end,approach,over=0;
+ if(p.action){
+  const a=p.action;
+  if(advance(p,dt)>=1){
+   over=a.exit*(a.t-a.duration);p.fall=p.modern?fallSpeed(a):0;p.since=a.t-a.duration;
+   p.crouch=p.modern&&a.type==='drop'?rollExit:0;
+   if(p.modern){p.phase=a.phase1;p.pins=a.arrival;p.impact=Math.min(1,.38+a.pace*.4+(['flip','sideflip','twist'].includes(a.type)?.22:a.type==='climb'?-.45:0))}
+   p.land=['drop','slide'].includes(a.type)?0:1;end=a.type;
+  }
+ }else{
+  if(auto){
+   let [x,s]=stops[p.way];
+   if(Math.hypot(x-p.x,s-p.s)<1.9||p.stall>1){
+    p.way=(p.way+1)%stops.length;[x,s]=stops[p.way];p.stall=0;
+   }
+   angle=Math.atan2(x-p.x,s-p.s);drive=1;
+  }
+  const diff=wrap(angle-p.yaw);
+  if(drive>.01)p.yaw+=clamp(diff*ease(13*dt),-dt*7.7,dt*7.7);
+  const desired=drive*7.95*(1-.82*clamp((Math.abs(diff)-.69)/1.8,0,1));
+  p.v+=(desired-p.v)*ease(dt*(p.v>desired?9.8:4.85));
+  if(p.v<.04&&!drive)p.v=0;
+  let dx=Math.sin(p.yaw),ds=Math.cos(p.yaw);
+  const hit=findObstacle(p,dx,ds);
+  const go=hit&&p.v>.12&&(drive>.01||p.v>2.05);
+  approach=go?hit:null;
+  const want=go?clamp(1-(hit.a-hit.trigger)/Math.max(.5,p.v*.24),0,1):0;
+  p.prepare+=(want-p.prepare)*ease(dt*26);
+  if(go&&hit.a<=hit.trigger){
+   p.action=plan(p,hit);
+   p.action.prep=p.prepare;
+   p.action.phase0=p.phase;
+   const expected=p.phase+2*Math.PI*p.action.length/p.stride;
+   p.action.phase1=Math.max(p.phase+1.5,Math.round((expected+.36)/Math.PI)*Math.PI-.36);
+   if(p.modern)takeOff(p,p.action);
+   begin=p.action.type;p.prepare=0;
+   advance(p,dt);
+  }else{
+   let len=p.v*dt;
+   if(hit)len=Math.min(len,Math.max(0,hit.a-.02));
+   let x=clamp(p.x+dx*len,-limit,limit),s=clamp(p.s+ds*len,-limit,limit);
+   if(p.top&&!inside(x,s,p.top)){x=p.x;s=p.s}
+   p.x=x;p.s=s;
+  }
+ }
+ const ds=Math.hypot(p.x-oldX,p.s-oldS);
+ p.dist+=ds;
+ const targetStride=clamp(.99+.36*p.v,1.34,3.94);
+ if(p.action){
+  const a=p.action,u=a.t/a.duration;
+  p.phase=p.modern?airborne(a,u):a.phase0+(a.phase1-a.phase0)*u;
+ }else{
+  p.stride+=(targetStride-p.stride)*ease(dt*18);
+  if(p.modern)footfall(p,approach,end?over:ds);
+  else p.phase+=ds*Math.PI*2/p.stride;
+ }
+ p.push+=(clamp((p.v-oldV)/(dt*17),-1,1)-p.push)*ease(dt*8);
+ p.turn+=(clamp(wrap(p.yaw-oldYaw)/dt*.14,-.96,.96)-p.turn)*ease(dt*7.5);
+ p.stall=auto&&ds<.0002&&!p.action?p.stall+dt:0;
+ if(ds<.0001&&!p.action&&drive>.1)p.v*=.75;
+ return {begin,end};
+}

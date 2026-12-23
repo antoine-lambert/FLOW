@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="fr"><head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#ad5164"><title>FLOW — Place Riviera</title>
+<link rel="icon" href="data:,">
+<style>
+*{box-sizing:border-box;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+body{margin:0;overflow:hidden;background:linear-gradient(#704570,#f8a172);color:white;font-family:Arial,Helvetica,sans-serif}
+canvas,main,#veil{position:fixed;inset:0;width:100%;height:100%;display:block}
+main{pointer-events:none;--edge:clamp(17px,3vw,42px);--safeT:max(18px,env(safe-area-inset-top));--safeB:max(25px,env(safe-area-inset-bottom));background:linear-gradient(#1a173432,transparent 20%,transparent 66%,#17142c73);text-shadow:0 2px 6px #15293450}
+button{color:white;pointer-events:auto;font:inherit;border:0;cursor:pointer;background:none;padding:0;display:grid;place-items:center}
+button:focus-visible{outline:3px solid #fff;outline-offset:3px}
+#brand{position:absolute;top:var(--safeT);left:max(var(--edge),env(safe-area-inset-left));width:clamp(98px,12vw,156px)}
+#brand svg{display:block;width:100%;filter:drop-shadow(0 2px 4px #26466833)}
+#place{margin-top:5px;font-weight:800;font-size:clamp(10px,1vw,12px);letter-spacing:.23em;text-align:center}
+#tools{display:flex;gap:10px;position:absolute;right:max(var(--edge),env(safe-area-inset-right));top:var(--safeT)}
+.round{border-radius:50%;width:44px;height:44px;background:#231c3679;border:1px solid #ffffff80;backdrop-filter:blur(8px)}
+.round svg{width:21px;height:21px}
+#clock{position:absolute;top:var(--safeT);left:50%;transform:translateX(-50%);text-align:center;min-width:110px}
+#time{font-size:clamp(22px,2.4vw,32px);font-weight:800;letter-spacing:-.03em;font-variant-numeric:tabular-nums;font-style:italic}
+#time small{font-size:.72em;opacity:.92}
+#track{height:4px;background:#18384a57;border-radius:4px;margin:6px auto;width:clamp(100px,16vw,245px);overflow:hidden}
+#fill{width:100%;height:100%;background:#ff632d;border-radius:5px;transform-origin:0 0;transform:scaleX(0)}
+#meters{font-size:12px;font-weight:700;letter-spacing:.08em}
+#stick,#auto{position:absolute;bottom:calc(var(--safeB) + 10px);border:1.5px solid #fffc;border-radius:100%;display:grid;place-items:center;pointer-events:auto;box-shadow:0 2px 10px #14263324}
+#stick{width:clamp(110px,22vmin,142px);aspect-ratio:1;left:max(calc(var(--edge) + 9px),env(safe-area-inset-left));background:#18283335}
+#stick svg{position:absolute;width:91%;height:91%}
+#nub{background:#fffe;border:3px solid #fff;box-shadow:0 2px 7px #17243745;border-radius:50%;width:43%;aspect-ratio:1}
+#auto{right:max(calc(var(--edge) + 10px),env(safe-area-inset-right));width:clamp(84px,17vmin,109px);aspect-ratio:1;bottom:calc(var(--safeB) + 20px);background:#251e399c;align-content:center;gap:3px}
+#auto[aria-pressed=true]{background:#ff5724e8}
+#auto svg{width:43%;height:auto}
+#auto span{font-size:11px;letter-spacing:.12em;font-weight:900}
+#tip,#move{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(var(--safeB) + 60px);text-align:center;font-weight:700;white-space:nowrap;transition:opacity .3s}
+#tip{background:#19142bb5;border-radius:22px;padding:10px 17px;font-size:14px;backdrop-filter:blur(7px)}
+#move{font-weight:1000;font-style:italic;text-transform:uppercase;font-size:clamp(18px,2.1vw,30px);letter-spacing:-.04em;text-shadow:0 1px 5px #1424348c;opacity:0}
+#move:before{content:'';display:inline-block;width:5px;height:.8em;transform:skew(-16deg);background:#ff5724;margin-right:8px}
+#veil{background:#0e213458;backdrop-filter:blur(7px);display:grid;place-items:center;text-align:center;overflow:auto;touch-action:pan-y}
+section{margin:auto;padding:20px;max-width:415px;width:100%}
+h1{font-size:clamp(38px,9vmin,70px);letter-spacing:-.06em;line-height:1;font-weight:1000;font-style:italic;margin:12px 0}
+#kicker{font-size:13px;font-weight:bold;letter-spacing:.21em}
+#info{margin:16px auto 23px;font-size:16px;line-height:1.55;text-wrap:balance}
+nav{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+nav button{font-weight:700;background:#162535ba;border-radius:30px;padding:14px 21px}
+#resume{background:#f64b12}
+#sound{margin:12px auto;font-size:14px;padding:10px}
+[hidden]{display:none!important}
+@media (max-width:620px){#tip,#move{bottom:calc(var(--safeB) + 138px)}#tools{gap:7px}.round{width:39px;height:39px}#tip{font-size:13px}#clock{min-width:80px}#track{width:85px}#brand{width:90px}#place{font-size:9px}}
+@media (max-height:480px){main{--safeT:12px;--safeB:8px}#stick{width:94px}#auto{width:75px}#tip,#move{bottom:var(--safeB)}#tip{padding:7px 12px;font-size:12px}#info{margin:10px auto 12px}section{padding:10px}#sound{margin:0 auto}#brand{width:96px}}
+</style><style>
+#clock{display:grid;place-items:center;pointer-events:auto;background:#231e36d9;min-width:0;padding:8px 15px;border:1px solid #fff6;border-radius:20px;gap:3px;white-space:nowrap;line-height:1.04}
+#clock b{font-size:14px;font-style:italic;letter-spacing:.02em}
+#meters{font-size:10px;letter-spacing:.09em;color:#ffbe80}
+#map{display:block;width:clamp(74px,14vmin,107px);height:auto;position:absolute;top:calc(var(--safeT) + clamp(53px,6.6vw,78px));left:max(var(--edge),env(safe-area-inset-left));background:#241e36c9;border-radius:11%;border:1px solid #fff8;box-shadow:0 2px 6px #13274828}
+#book{position:fixed;inset:0;display:grid;place-items:center;background:#0a192dcc;backdrop-filter:blur(7px);padding:max(9px,env(safe-area-inset-top)) 10px max(9px,env(safe-area-inset-bottom))}
+#sheet{background:#102039;width:min(520px,100%);height:min(740px,100%);min-height:0;border-radius:21px;overflow:hidden;display:flex;flex-direction:column;border:1px solid #ffffff33}
+#sheet header{padding:18px 17px 12px;background:#1a3050}
+#bookCount{color:#ffb180;font-weight:bold;font-size:13px}
+#sheet h2{margin:0 0 3px;font-size:23px;font-style:italic}
+#close{float:right;font-size:26px}
+#scroll{overflow:auto;overscroll-behavior:contain;padding:7px 18px 21px;min-height:0}
+#scroll,#scroll *{touch-action:pan-y}
+#scroll h3{margin:16px 0 3px;color:#ff9754;font-style:italic}
+#scroll article{border-bottom:1px solid #ffffff24;padding:12px 0}
+#scroll p,#scroll li{font-size:14px;line-height:1.45;color:#d9e8fb;margin:4px 0}
+#scroll ul{padding:0 0 0 17px;columns:2;column-gap:23px}
+#scroll li{break-inside:avoid}
+#scroll details{margin-top:19px;font-size:14px}
+#scroll a{display:block;padding:7px 0;color:#ffb180}
+#search{display:flex;gap:6px;margin-top:12px}
+#search>*{width:50%;min-width:0;color:white;background:#091831;border:1px solid #ffffff42;padding:9px 7px;border-radius:9px;font-size:16px;touch-action:manipulation;user-select:text}
+#query::placeholder{color:#b4c6de}
+@media(max-width:365px){#brand{width:70px}#tools{gap:4px}#clock{padding:8px}#clock b{font-size:12px}#tip{font-size:12px;padding:8px}}
+@media(max-height:460px){#map{width:68px;top:62px}#sheet header{padding:8px 14px}#search{margin-top:6px}#sheet h2{font-size:19px}#tip{max-width:49vw;white-space:normal}}
+</style>
+<style>
+#profile{position:absolute;right:max(var(--edge),env(safe-area-inset-right));top:calc(var(--safeT) + 56px);background:#241c36c9;border:1px solid #fff9;border-radius:22px;font-size:14px;font-weight:700;display:flex;gap:6px;min-height:40px;padding:8px 13px}
+#profile[aria-pressed=true]{background:#c64721}
+#profile svg{width:18px;height:18px}
+#move{font-size:clamp(16px,2.1vw,28px)}
+@media(max-height:460px){#profile{top:calc(var(--safeT) + 50px);min-height:36px}}
+#compare{position:absolute;top:calc(var(--safeT) + 104px);right:max(var(--edge),env(safe-area-inset-right));display:flex;gap:7px;align-items:flex-end;flex-direction:column}
+#compare button{min-height:40px;padding:8px 13px;border:1px solid #fff9;border-radius:22px;background:#241c36da;font-size:13px;font-weight:bold}
+#compare #speed[aria-pressed=true]{background:#c64721}
+@media(min-aspect-ratio:6/5){#compare{flex-direction:row;right:calc(max(var(--edge),env(safe-area-inset-right)) + 103px);top:calc(var(--safeT) + 56px)}}
+@media(max-height:460px) and (min-aspect-ratio:6/5){#compare{top:calc(var(--safeT) + 50px)}#compare button{min-height:36px}}
+</style></head>
+<body>
+<canvas id="view" aria-label="Parcours de parkour à la troisième personne"></canvas>
+<main id="hud">
+<div id="brand"><svg viewBox="0 0 170 43" aria-label="Flow" role="img"><g transform="translate(11 2) skewX(-15)" fill="white" fill-rule="evenodd">
+<path d="M0 0H35V9H12V16H31V25H12V39H0Z M38 0H50V29H69V39H38Z M83 0H101Q111 0 111 10V29Q111 39 101 39H83Q73 39 73 29V10Q73 0 83 0 M87 9Q85 9 85 12V27Q85 30 88 30H96Q99 30 99 27V12Q99 9 96 9Z M114 0H126L128 23L135 5H144L148 23L153 0H165L154 39H142L138 22L131 39H118Z"/></g></svg><div id="place">RIVIERA</div></div>
+<button id="clock" aria-label="Carnet de figures"><b>FIGURES</b><span id="meters">0 / 16</span></button>
+<svg id="map" viewBox="-32 -32 64 64" aria-label="Plan de la place"></svg>
+<div id="tools">
+<button id="restart" class="round" aria-label="Recommencer" title="Recommencer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10a8.3 8.3 0 1 1 1.4 7M4 4v6h6"/></svg></button>
+<button id="pause" class="round" aria-label="Pause" title="Pause"><svg viewBox="0 0 24 24" fill="white"><rect x="5" y="4" width="5" height="16" rx="1"/><rect x="14" y="4" width="5" height="16" rx="1"/></svg></button>
+</div>
+<div id="tip">Pousse le stick ou touche AUTO</div><div id="move"></div>
+<div id="stick" role="group" aria-label="Direction"><svg viewBox="0 0 100 100" fill="none" stroke="white" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M44 11L50 5L56 11M44 89L50 95L56 89M11 44L5 50L11 56M89 44L95 50L89 56"/></svg><div id="nub"></div></div>
+<button id="profile" hidden aria-pressed="false"><svg viewBox="0 0 24 24" stroke="white" fill="none" stroke-width="2.2" stroke-linejoin="round"><rect x="2" y="5" width="14" height="14" rx="3"/><path d="M16 10L22 7V17L16 14Z"/></svg>Profil</button>
+<div id="compare" hidden><button id="speed" aria-pressed="false" aria-label="Activer le ralenti">× 1</button><button id="version">Rejouer en V4</button></div>
+<button id="auto" aria-label="Course automatique" aria-pressed="false"><svg viewBox="0 0 40 40" fill="none" stroke="white" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"><circle fill="white" stroke="none" cx="26" cy="5.9" r="4.3"/><path d="M6 17L13 11L22 13L16 23L24 27L21 37M22 13L27 20L36 16M16 23L10 30L3 30"/></svg><span>AUTO</span></button>
+</main>
+<div id="veil" hidden><section><div id="kicker">FLOW &nbsp; / &nbsp; RIVIERA</div><h1 id="title">PAUSE</h1><div id="info"></div><nav><button id="resume">Reprendre</button><button id="again">Recommencer</button></nav><button id="sound">Son activé</button></section></div>
+<div id="book" hidden role="dialog" aria-modal="true" aria-label="Carnet de figures">
+<div id="sheet"><header><button class="round" id="close" aria-label="Fermer">×</button><h2>Carnet de figures</h2><div id="bookCount"></div>
+<div id="search"><select id="filter" aria-label="Afficher les figures"><option value="live">Jouables</option><option value="new">À découvrir</option><option value="ideas">Pistes futures</option></select><input id="query" type="search" placeholder="Rechercher" aria-label="Rechercher une figure"></div></header>
+<div id="scroll"><div id="entries"></div>
+<details><summary>Sources et choix de conception</summary><p>Les noms et les variantes diffèrent selon les écoles. Les conditions de déclenchement et les familles de cette liste sont propres à FLOW. Les pistes futures incluent des variantes et des combinaisons. Les animations restent à créer.</p>
+<a target="_blank" rel="noopener" href="https://www.ffgym.fr/La_FFGYM/Les_disciplines/Parkour">FFGym · Le parkour</a>
+<a target="_blank" rel="noopener" href="https://www.sgf.sk/userfiles/file/en_1_1_1%20-%20PK%20Code%20of%20Points%202025-2028%20-%20Table%20of%20tricks%202025.pdf">FIG · Table des figures 2025</a>
+<a target="_blank" rel="noopener" href="https://www.spka.ch/en/js/parkour-coaching-library/">Swiss Parkour Association · Techniques</a>
+<a target="_blank" rel="noopener" href="https://pkfr.world/tutorials/">PKFR · Répertoire de mouvements</a>
+<a target="_blank" rel="noopener" href="https://www.sgf.sk/userfiles/file/Sekcie/parkour/Dokumenty/Table%20of%20tricks%20.pdf">SGF · Répertoire technique</a></details></div>
+</div></div>
+<script type="module" src="game.js"></script>
+</body></html>
