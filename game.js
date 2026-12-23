@@ -6,6 +6,7 @@ import {summit} from './quartier.js';
 import {sight} from './city.js';
 import {start,tick,ahead as nextMove,round,pack,ghostOf,gates,medals,clock,version} from './course.js';
 import {makeEffects} from './effets.js';
+import {makeSound,groundAt} from './son.js';
 import {figures,notebook} from './book.js';
 import {athlete} from './runner.js';
 import {haze,light,sunWay as sunCel,bakedLight,celDepth} from './cel.js';
@@ -60,16 +61,8 @@ function size(){
  renderer.setSize(w,h,false);camera.updateProjectionMatrix();image&&image.resize();
 }
 size();addEventListener('resize',size);
-let audio,sound=true;
-function unlock(){
- if(!sound)return;
- try{audio??=new AudioContext();if(audio.state==='suspended')audio.resume().catch(()=>{})}catch{}
-}
-function fx(n=100,len=.075,volume=.05,sweep=.51){
- if(!audio||!sound||audio.state!=='running')return;
- const osc=audio.createOscillator(),gain=audio.createGain(),now=audio.currentTime;
- osc.type='triangle';osc.frequency.setValueAtTime(n,now);osc.frequency.exponentialRampToValueAtTime(n*sweep,now+len);gain.gain.setValueAtTime(volume,now);gain.gain.exponentialRampToValueAtTime(.0001,now+len);osc.connect(gain);gain.connect(audio.destination);osc.start(now);osc.stop(now+len);
-}
+const audio=makeSound(),unlock=audio.unlock,under=()=>groundAt(p.x,p.s,p.floor);
+const buzz=v=>{try{navigator.vibrate?.(v)}catch{}};
 let profile=false,sideMix=0,modern=true,slow=false;
 let game,racing=false,pressed=false,record=[],ghost=null,best=null,next=null,slowly=0;
 try{best=JSON.parse(localStorage.getItem('flow-course')||'null');if(best?.v!==version)best=null}catch{}
@@ -134,7 +127,7 @@ function release(){
  stick=look=null;sx=sy=0;keys={};$('nub').style.transform='';
 }
 function reset(){
- game=start(modern||racing,racing);p=game.p;record=[];pressed=false;slowly=0;ghost=racing&&best?ghostOf(best.frames):null;effects&&effects.clear();release();setAuto(false);paused=false;sideMix=heading=camY=camS=moveTime=tilt=waitLook=0;
+ game=start(modern||racing,racing);p=game.p;record=[];pressed=false;audio.reset();slowly=0;ghost=racing&&best?ghostOf(best.frames):null;effects&&effects.clear();release();setAuto(false);paused=false;sideMix=heading=camY=camS=moveTime=tilt=waitLook=0;
  $('hud').hidden=false;$('veil').hidden=true;$('tip').style.opacity=1;$('level').hidden=$('go').hidden=racing;top=false;
  $('race').hidden=$('way').hidden=!racing;$('clock').hidden=$('auto').hidden=racing;$('quit').hidden=!racing;$('course').hidden=racing;$('again').hidden=$('resume').hidden=false;$('title').textContent='PAUSE';$('resume').textContent='Reprendre';
  if(racing){$('time').textContent='0:00,00';$('split').textContent=best?'Record '+clock(best.time):'Or '+clock(medals[0][1]);$('tip').textContent='Touche FLOW quand l’anneau se ferme'}
@@ -159,7 +152,8 @@ $('clock').onclick=()=>{
 $('close').onclick=closeBook;
 $('book').onclick=e=>{if(e.target===$('book'))closeBook()};
 $('pause').onclick=pause;$('restart').onclick=()=>{if(profile)replay(modern);else reset()};$('resume').onclick=pause;$('again').onclick=reset;
-$('sound').onclick=()=>{sound=!sound;$('sound').textContent=sound?'Son activé':'Son désactivé';unlock();fx(500)};
+const soundNames=()=>{$('sound').textContent=audio.on?'Son activé':'Son désactivé';$('tune').textContent=audio.tune?'Musique activée':'Musique coupée';$('tune').hidden=!audio.on};soundNames();
+$('sound').onclick=()=>{audio.toggle();soundNames()};$('tune').onclick=()=>{audio.toggleTune();soundNames()};
 $('auto').onclick=()=>{unlock();setAuto(!auto)};$('quit').onclick=free;
 function act(){if(paused||auto)return;pressed=true;$('act').classList.add('hit');setTimeout(()=>$('act').classList.remove('hit'),90)}
 $('act').onpointerdown=e=>{e.preventDefault();unlock();act()};
@@ -167,8 +161,8 @@ const words={parfait:['PARFAIT','#ffd75a'],bien:['BIEN','#ffffff'],tot:['TROP T�
 function praise(grade){
  const o=$('grade'),[word,color]=words[grade],n=game.combo+(p.action?0:1);
  o.textContent=word+(grade==='parfait'&&n>1?' ×'+n:'');o.style.color=color;o.classList.remove('on');void o.offsetWidth;o.classList.add('on');
- if(grade==='parfait'){const f=520*2**(Math.min(n,12)/12);fx(f,.14,.07,1.5);setTimeout(()=>fx(f*1.5,.18,.05,1.02),60);slowly=.14}else if(grade==='bien')fx(440,.1,.05,1.2);else fx(130,.24,.11,.5);
- try{navigator.vibrate?.(grade==='parfait'?18:grade==='bien'?8:[35,30,45])}catch{}
+ audio.grade(grade,n-1);if(grade==='parfait')slowly=.14;
+ buzz(grade==='parfait'?18:grade==='bien'?8:[35,30,45]);
 }
 function finish(){
  const time=game.race.t,old=best?.time,won=medals.find(m=>time<=m[1]),record0=!old||time<old;
@@ -176,7 +170,7 @@ function finish(){
  const aim=[...medals].reverse().find(m=>time>m[1]);
  paused=true;release();$('hud').hidden=true;$('veil').hidden=false;$('title').textContent=clock(time);$('resume').textContent='Rejouer';$('again').hidden=true;
  $('info').innerHTML=(won?'<b>Médaille : '+won[0]+'</b>':'<b>Course terminée</b>')+(old?'<br>'+(record0?'Nouveau record, '+(old-time).toFixed(2).replace('.',',')+' s de mieux':'À '+(time-old).toFixed(2).replace('.',',')+' s de ton record'):'')+'<br>'+game.exact+(game.exact>1?' parfaits':' parfait')+' sur '+game.moves+' figures · meilleure série : '+game.most+(aim?'<br>Prochaine médaille : '+aim[0]+' en '+clock(aim[1]):'')+(record0?'<br>Ton fantôme courra avec toi.':'');
- for(const [i,f] of [523,659,784,1046].entries())setTimeout(()=>fx(f,.3,.07,1.01),i*110);
+ audio.finish(!!won);
 }
 if(innerWidth>620&&matchMedia('(pointer:fine)').matches&&!(navigator.maxTouchPoints>0))$('tip').textContent='Flèches pour courir · Souris pour regarder · Espace pour FLOW · T pour AUTO';
 function steer(e){
@@ -219,7 +213,7 @@ addEventListener('keydown',e=>{
 });
 addEventListener('keyup',e=>{delete keys[e.key.toLowerCase()]});
 addEventListener('blur',release);
-document.addEventListener('visibilitychange',()=>{if(document.hidden&&!paused&&p.started)pause()});
+document.addEventListener('visibilitychange',()=>{audio.sleep(document.hidden);if(document.hidden&&!paused&&p.started)pause()});
 function step(dt,frame){
  t+=dt;
  let a=Number(!!(keys.arrowright||keys.d))-Number(!!(keys.arrowleft||keys.q||keys.a))||sx;
@@ -230,17 +224,20 @@ function step(dt,frame){
  if(racing&&frame&&!game.race.done&&p.started)record.push(pack(frame.steps,frame.delta,drive,dir,pressed));
  const {begin,end,grade,gate,finish:over,trip}=tick(game,dt,drive,dir,auto,pressed);pressed=false;
  if(grade)praise(grade);
- if(trip)fx(80,.2,.14,.6);
- if(gate&&!over){fx(880,.12,.06,1.3);const d=best&&game.race.t-best.splits[gate-1];$('split').textContent=gate+' / '+gates.length+(best?'  '+(d<0?'−':'+')+Math.abs(d).toFixed(2).replace('.',','):'');$('split').style.color=best?d<0?'#8df0a8':'#ff9d85':'#ffbe80'}
+ if(trip)audio.trip();
+ if(gate&&!over){audio.gate(gate);const d=best&&game.race.t-best.splits[gate-1];$('split').textContent=gate+' / '+gates.length+(best?'  '+(d<0?'−':'+')+Math.abs(d).toFixed(2).replace('.',','):'');$('split').style.color=best?d<0?'#8df0a8':'#ff9d85':'#ffbe80'}
  if(over){const ended=game;setTimeout(()=>{if(game===ended)finish()},650)}
  if(begin){
-  $('move').textContent=figures[begin][0];moveTime=t+Math.max(1,p.action.duration+.25);fx(166,.105,.055);
+  $('move').textContent=figures[begin][0];moveTime=t+Math.max(1,p.action.duration+.25);audio.move(begin,p,under());
+  // A perfect take-off into a big jump hangs for a moment.
+  if(game.kick===1&&['leap','drop','dropflip','twist','gainer','arm'].includes(begin))slowly=.34;
  }
  if(end){
   if(!seen.has(end)){seen.add(end);badge();try{localStorage.setItem('flow-plaza-tricks',JSON.stringify([...seen]))}catch{}}
-  fx(139,.136,.085);life&&life.puff(p.x,p.floor,p.s,end==='climb'?.3:.95);
- }else if(!p.action&&Math.floor(old/Math.PI)!==Math.floor(p.phase/Math.PI)){fx(120,.064,.043);if(life&&p.v>3)life.puff(p.x,p.floor,p.s,.25+p.v*.02,Math.sin(p.yaw)*2,Math.cos(p.yaw)*2)}
- if(city&&!top&&!p.action&&p.floor>=summit.y-.1){top=true;$('move').textContent='Belvédère atteint';moveTime=t+2.4;fx(220,.4,.09,2)}
+  const big={drop:.35,dropflip:1,flip:.75,sideflip:.75,twist:.8,gainer:.8,leap:.8,soft:.6,climb:.1,arm:.1,slide:.1}[end]??.4;audio.land(under(),big);if(!auto&&big>.7)buzz(14);
+  life&&life.puff(p.x,p.floor,p.s,end==='climb'?.3:.95);
+ }else if(!p.action&&Math.floor(old/Math.PI)!==Math.floor(p.phase/Math.PI)){audio.step(under(),clamp(p.v/8),Math.floor(p.phase/Math.PI)%2?1:-1);if(life&&p.v>3)life.puff(p.x,p.floor,p.s,.25+p.v*.02,Math.sin(p.yaw)*2,Math.cos(p.yaw)*2)}
+ if(city&&!top&&!p.action&&p.floor>=summit.y-.1){top=true;$('move').textContent='Belvédère atteint';moveTime=t+2.4;audio.summit()}
  waitLook=Math.max(0,waitLook-dt);
  sideMix=lerp(sideMix,profile?1:0,exp(5.3,dt));
  if(!look&&!waitLook&&auto)heading+=wrap(p.yaw-1.42*sideMix-heading)*exp(6.6,dt);
@@ -289,6 +286,7 @@ function draw(dt){
  camera.lookAt(p.x+dx*ahead-ds*shoulder*.24+Math.sin(p.yaw)*lead,camY+1.01+portrait*.11+arc*.045,-p.s-ds*ahead-dx*shoulder*.24-Math.cos(p.yaw)*lead);
  camera.rotateZ(-.026*p.turn);
  if(!gl)aimSun(p.x,-p.s,city?Math.round(camY):0);
+ audio.update(dt,p,{flow:game.flow,auto,racing,slow:slowly>0||profile&&slow});
  environment(p,t,camera);
  next=auto?null:nextMove(p);
  const nearby=$('near'),soon=next&&next.eta<1.05;nearby.style.opacity=soon?1:0;if(soon){nearby.style.transform='scale('+(.74+Math.max(0,next.eta)*1.1)+')';nearby.style.stroke=next.eta<.13?'#ffd75a':'#fff'}
@@ -299,7 +297,7 @@ function draw(dt){
  }
  if(gl){
   effects.update({p,y,t,dt,camera,next,race:game.race,flow:game.flow,ghostRunner:ghost&&game.race.on&&!ghost.g.race.done?ghost.to(game.race.t):null});
-  light.time.value=t;if(life.update(p,t,dt,camera))fx(520,.12,.03,1.6);
+  light.time.value=t;if(life.update(p,t,dt,camera))audio.wings();
   castHero(p.x,y,-p.s);
   image?image.render(scene,camera,clamp((p.v-6.8)/2.2)*(1-sideMix)*.8):renderer.render(scene,camera);
  }else renderer.render(scene,camera);if(hudTurn=!hudTurn)updateHUD();
@@ -313,6 +311,7 @@ function frame(now){
  requestAnimationFrame(frame);
  if(!p.started&&!auto&&!sx&&!sy&&!Object.keys(keys).length&&now-last<42)return;
  let raw=(now-last)/1000,delta=clamp(raw,0,.1);last=now;
+ audio.hush(paused);
  if(paused)return;
  if(profile&&slow)delta*=.35;
  // A perfect press holds time for an instant.
