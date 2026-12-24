@@ -19,10 +19,10 @@ export const surge={cost:.5,time:1.7};
 export const cost=g=>g.fire?.3:surge.cost;
 export const press={tap:1,bold:2,surge:3,low:4};
 // A drone follows: metres of lead at most, and its speed.
-export const lead=15,chase=level.chase??6.9;
+export const lead=14,chase=level.chase??6.1;
 // In the air after a springboard, the finger is the figure: held, the body folds and turns; released, it opens and only
 // finishes the turn under way. What counts is how upright it is when the roof comes.
-const round0=2*Math.PI,quick=12.6,slow=7.2;
+const round0=2*Math.PI,quick=11.4,slow=6.5;
 export const aloft=p=>p.action?.type==='air'?p.action:null;
 function whirl(a,dt,hold,out){
  a.held=hold?a.held+dt:0;const on=a.held>.06&&a.t>.05,part=a.turn%round0,whole=Math.floor(a.turn/round0+1e-6);
@@ -75,7 +75,7 @@ export function ahead(p,offers=true){
 export function opening(p){
  if(p.action||p.boost>0||p.v<5)return null;
  const dx=Math.sin(p.yaw),ds=Math.cos(p.yaw),now=scan(p,dx,ds,9);if(!now||!(now.leap||now.down||now.block))return null;
- const then=scan({...p,boost:1,v:9.9},dx,ds,9);
+ const then=scan({...p,boost:1,v:8.8},dx,ds,9);
  if(!then||then.a>now.a+.5||!(then.leap||then.down))return null;
  const gain=then.leap&&!now.leap||then.down&&(now.block||then.fall>now.fall+1);
  return gain?then:null;
@@ -85,7 +85,7 @@ export function opening(p){
 function command(g,kind,age,out){
  const p=g.p,a=p.action;
  // In the air a swipe down prepares the roll, in the last moments only.
- if(aloft(p)){if(kind===press.low&&a.duration-a.t+age<.75)a.dive=a.t;return}
+ if(aloft(p)){if(kind===press.low&&a.duration-a.t+age<.95)a.dive=a.t;return}
  // A gesture that does not suit the move under way is meant for the next one.
  if(a&&a.judged&&kind===press.tap&&a.t-age<=over){
   // Touching again just after the take-off still belongs to that move.

@@ -1,7 +1,7 @@
 // Moving through stacked floors: what lies ahead, and which move answers it.
 import {topOf,airs} from './niveau.js';
 import {flight,gravity} from './motion.js';
-import {objects,inside,ray,plan,daring,reachOf,climbReach,clamp,limit} from './arena.js';
+import {objects,inside,ray,plan,daring,reachOf,climbReach,clamp,limit,top as pace0} from './arena.js';
 const supports=objects.filter(o=>o.kind==='tower');
 // Height of the floor under a point, for someone standing at height f.
 export function surface(x,s,f,up=.35){
@@ -69,7 +69,7 @@ function edge(p,at,out,dx,ds,d,f){
  const base={a:d,end:d,axis:'x',b:from,trigger:.5};
  const spring=airs.find(([x])=>Math.abs(x-at(d))<.6);if(spring)return {...base,air:true,lift:spring[1],trigger:.35};
  // Another roof within reach (always for a tired runner too: nobody stays stuck at an edge), or a wall to catch across the gap.
- if(!p.low)for(let L=d+.3;L<d+Math.min(p.boost>0?6.9:5,.62*(Math.max(6,p.v))+.3);L+=.08){
+ if(!p.low)for(let L=d+.3;L<d+Math.min(p.boost>0?6.9:5,.7*(Math.max(5.3,p.v))+.3);L+=.08){
   if(out(L+.5))break;
   const o=solid(at(L),at(L,1),f+.72);
   // A deck overhead is a ceiling, not a wall to catch.
@@ -83,7 +83,7 @@ function edge(p,at,out,dx,ds,d,f){
  }
  // Otherwise go down, landing as far as this speed allows.
  // A surge carries further and allows falls that are refused otherwise.
- const surge=p.boost>0&&p.v>7,most=surge?10.5:5.6;
+ const surge=p.boost>0&&p.v>6.2,most=surge?10.5:5.6;
  // First look for a landing with room to run on, then for any landing.
  for(const room of [1.7,.35])for(let r=most;r>1;r-=.15){
   const x=at(d+r),s=at(d+r,1);if(out(d+r+room))continue;
@@ -103,10 +103,10 @@ function runway(p,dx,ds,least,most,land,room){
 }
 // Turn what was found into an action, or null when there is no safe landing.
 export function choose(p,hit,dx,ds){
- const f=p.floor,v=p.v,pace=clamp(v/7.95,0,1);
+ const f=p.floor,v=p.v,pace=clamp(v/pace0,0,1);
  if(hit.air){
   // A thrown body: the springboard sets the height, the run sets the distance, the first roof met is the landing.
-  const lift=hit.lift+(p.boost>0?1:0),far=clamp(v,7.6,10.8),a={type:'air',lift};let t=.4,land=0;
+  const lift=hit.lift+(p.boost>0?1:0),far=clamp(v,6.8,9.6),a={type:'air',lift};let t=.4,land=0;
   for(;t<3;t+=.005){const y=f+flight(a,t);if(gravity*t<lift)continue;land=surface(p.x+dx*far*t,p.s+ds*far*t,y,.1);if(land>0&&y<=land)break}
   const length=far*t;
   return {...a,target:hit.b,entry:v,exit:far*.97,pace,x:p.x,s:p.s,dx,ds,yaw:p.yaw,from:p.yaw,side:hit.b.id%2?1:-1,down:true,tx:p.x+dx*length,ts:p.s+ds*length,length,duration:t,t:0,land,
@@ -118,8 +118,8 @@ export function choose(p,hit,dx,ds){
   if(v>=4.2){
    // The run goes on through the air: distance and time follow from speed and height, with one gravity for all.
    const fall=hit.leap?f-hit.land:hit.fall,bold=p.bold&&daring(p,hit),low=fall>1.5;
-   let type=bold?low?'dropflip':'flip':'leap',time=type==='dropflip'?.78*Math.sqrt(fall/2.08):bold?.7:low?.22+.36*Math.sqrt(fall):.56,keep=bold?.95:.97;
-   if(low&&!bold){const far=v*.92*1.2;if(runway(p,dx,ds,length,far,hit.land,1.6)>far-.2){type='drop';time=1.2;keep=.84}}
+   let type=bold?low?'dropflip':'flip':'leap',time=type==='dropflip'?.84*Math.sqrt(fall/2.08):bold?.77:low?.25+.4*Math.sqrt(fall):.65,keep=bold?.95:.97;
+   if(low&&!bold){const far=v*.92*1.2;if(runway(p,dx,ds,length,far,hit.land,1.6)>far-.2){type='drop';time=1.34;keep=.84}}
    const mean=v*(1+keep)/2,L=runway(p,dx,ds,length,mean*time,hit.land,.75),duration=Math.max(L/mean,time*.8);
    const a={...common,length:L,tx:p.x+dx*L,ts:p.s+ds*L,type,exit:v*keep,duration};
    if(type==='drop'||type==='dropflip')return {...a,name:type==='dropflip'&&hit.b.id%2?'droptwist':undefined,vrille:type==='dropflip'&&!!(hit.b.id%2),duration:type==='drop'?duration/1.24:duration,b:{y:f,h:fall,s:hit.a,type,down:true}};

@@ -89,20 +89,20 @@ const vaultArc=u=>u<thrust?launchV*u*u/(2*thrust):launchV*(u-thrust/2)-fallG*(u-
 export function rise(a){
  switch(a.type){
  case 'leap':return a.lift;
- case 'kong':return .65;
+ case 'kong':return .66;
  case 'speed':return .74;
  case 'lazy':return .935;
  
  case 'step':return a.target.h-.16;
- case 'dash':return a.target.h-.12;
+ case 'dash':return Math.max(.03,a.target.h-.6);
  
- case 'jump':case 'precision':return a.type==='jump'?.67: .57+.17*a.pace;
- case 'flip':case 'sideflip':case 'twist':case 'gainer':return 1.96*a.duration**2+(a.type==='flip'&&a.b.type==='flip'&&a.target.h>.9?.22:0);
+ case 'jump':case 'precision':return a.type==='jump'?.78: .57+.17*a.pace;
+ case 'flip':case 'sideflip':case 'twist':case 'gainer':return 1.86*a.duration**2+(a.type==='flip'&&a.b.type==='flip'&&a.target.h>.9?.22:0);
  }
  return 0;
 }
 // Height of a thrown body above its take-off: a short push, then gravity alone.
-export const gravity=13;const shove=.08;
+export const gravity=11.4;const shove=.08;
 export const flight=(a,t)=>t<shove?a.lift*t*t/2/shove:a.lift*(t-shove/2)-gravity*(t-shove)**2/2;
 // Leaving a platform on the feet: hop up, then one fall down to the lower ground.
 const hopOf=a=>a.type==='dropflip'?.5*a.duration*4.4:.16;
@@ -138,7 +138,7 @@ export function motion(a,u,neutral,pose){
   spin=-.38*pulse(u,.02,.27,.33,.51);
   lean=mix(lean,-1.47,diveIn)-spin+.34*pulse(u,.416,.526,.685,.9);
   gaze=mix(gaze,1.08,diveIn);
-  handS=b.s-.055;grip=pulse(u,.185,.347,.436,.581);
+  handS=b.s+.1;grip=pulse(u,.17,.3,.43,.57);
   tuck=pulse(u,.26,.50,.56,.873);
  }else if(type==='speed'){
   tilt=k*1.16*pulse(u,.06,.37,.45,.832);
@@ -149,7 +149,8 @@ export function motion(a,u,neutral,pose){
   lean+=air*(-.126+.21*Math.sin(u*pi));
   twist=(type!=='precision'?-.35*k*Math.cos(pi*u):.07*k)*air;
  }else if(type==='dash'){
-  y+=.18*pulse(u,.05,.24,.28,.5);
+  // Feet first, then seated just above the obstacle while the hands push behind.
+  y+=.27*pulse(u,.01,.18,.24,.44);
  }else if(type==='air'){
   // The finger turns the body (see whirl in course.js); the path does not depend on it.
   w=pulse(u,0,.08,.94,1);tuck=a.tuck;y=b.y+flight(a,u*a.duration)+mix(neutral-b.y,.96,w);

@@ -1,13 +1,13 @@
 import {footfall,takeOff,airborne,fallSpeed,rollExit} from './motion.js';
 import {level} from './niveau.js';
 import {scan,choose,walk,above} from './city.js';
-import {wrap,clamp,advance} from './arena.js';
+import {wrap,clamp,advance,top} from './arena.js';
 const ease=x=>1-Math.exp(-x);
 export const spawn=()=>({x:0,s:0,v:0,vx:0,stride:1.55,push:0,yaw:Math.PI/2,turn:0,phase:0,prepare:0,land:0,action:null,floor:level.start,started:false,dist:0});
 // A roll on arrival: the last part of a drop, started where the runner stands.
 export function rollOut(p){
- const time=1.3,length=p.v*time,part=.545,dx=Math.sin(p.yaw),ds=Math.cos(p.yaw),x=p.x-dx*length*part,s=p.s-ds*length*part;
- const a=p.action={type:'drop',name:'roll',judged:true,target:null,entry:p.v,exit:p.v,pace:clamp(p.v/7.95,0,1),b:{y:p.floor,h:0,s:0,type:'drop'},x,s,dx,ds,yaw:p.yaw,from:p.yaw,side:1,tx:x+dx*length,ts:s+ds*length,length,duration:time/1.24,t:0,land:p.floor,prep:0,phase0:p.phase};
+ const time=1.42,length=p.v*time,part=.545,dx=Math.sin(p.yaw),ds=Math.cos(p.yaw),x=p.x-dx*length*part,s=p.s-ds*length*part;
+ const a=p.action={type:'drop',name:'roll',judged:true,target:null,entry:p.v,exit:p.v,pace:clamp(p.v/top,0,1),b:{y:p.floor,h:0,s:0,type:'drop'},x,s,dx,ds,yaw:p.yaw,from:p.yaw,side:1,tx:x+dx*length,ts:s+ds*length,length,duration:time/1.24,t:0,land:p.floor,prep:0,phase0:p.phase};
  takeOff(p,a);a.t=part*a.duration;p.fall=0;p.land=0;
 }
 export function travel(p,dt,drive,angle){
@@ -27,7 +27,7 @@ export function travel(p,dt,drive,angle){
  }else{
   const diff=wrap(angle-p.yaw);
   if(drive>.01)p.yaw+=clamp(diff*ease(13*dt),-dt*7.7,dt*7.7);
-  const desired=drive*7.95*(p.gain??1)*(1-.3*(p.slope||0))*(1-.82*clamp((Math.abs(diff)-.69)/1.8,0,1));
+  const desired=drive*top*(p.gain??1)*(1-.3*(p.slope||0))*(1-.82*clamp((Math.abs(diff)-.69)/1.8,0,1));
   if(p.down){
    // Thrown to the ground: a slide that dies out, a moment to get up, then the first steps.
    const d=p.down;d.t+=dt;p.v=d.t<d.stop?d.v*(1-d.t/d.stop):2.6*clamp((d.t-d.end)/.4+1,0,1);if(d.t>=d.end)p.down=null;

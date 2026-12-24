@@ -2,6 +2,8 @@
 import {objects} from './niveau.js';
 export {objects};
 export const limit=1e4;
+// Speed of a plain run on the flat, in metres a second.
+export const top=7;
 export const clamp=(x,a,b)=>Math.max(a,Math.min(x,b));
 export const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
 export const inside=(x,s,b,r=0)=>Math.abs(x-b.x)<b.w/2+r&&Math.abs(s-b.s)<b.d/2+r;
@@ -14,9 +16,9 @@ export function ray(x,s,dx,ds,b,pad=0){
  return {a,end,axis:tx>tz?'x':'s',b};
 }
 // A move never brakes the run: how long it lasts, and the share of it spent before the obstacle.
-export const beat={kong:[.6,.39],speed:[.56,.375],jump:[.54,.46],dash:[.56,.43],slide:[.66,.5],flip:[.7,.5],sideflip:[.7],gainer:[.68],twist:[.72]};
-export const climbReach=v=>clamp(.235*v+.1,1.5,2.5);
-const paced=(v,time)=>time*(1+.34*(1-clamp(v/7.95,0,1)));
+export const beat={kong:[.72,.39],speed:[.67,.375],jump:[.63,.46],dash:[.66,.47],slide:[.76,.5],flip:[.77,.5],sideflip:[.77],gainer:[.75],twist:[.79]};
+export const climbReach=v=>clamp(.267*v+.1,1.5,2.5);
+const paced=(v,time)=>time*(1+.34*(1-clamp(v/top,0,1)));
 // Distance from which a move starts.
 export function reachOf(b,p){
  if(p.v>=4.2&&b.kind!=='tower'){const [time,part]=beat[pickType(b,p.v)]??[];if(part)return clamp(part*p.v*paced(p.v,time)-b.w/2,.9,3.3)}
@@ -51,7 +53,7 @@ export function plan(p,hit){
   tx=b.x+clamp(ix-b.x+dx*on,-b.w/2+.92,b.w/2-.92);
   ts=b.s+clamp(is-b.s+ds*on,-b.d/2+.92,b.d/2-.92);
   // Swinging up to a deck: nothing under the feet to walk on, a single pull.
-  duration=hit.quick?.6:.84;
+  duration=hit.quick?.68:.95;
  }else{
   const side=cross?Math.sign(ds||1):Math.sign(dx||1);
   const width=cross?b.d:b.w;
@@ -82,9 +84,9 @@ export function plan(p,hit){
  const exact=ray(X,S,ax,az,b);
  if(type==='climb')point=exact?.a??point;
  else point=exact?(exact.a+exact.end)*.5:length/2;
- const entry=p.v,pace=clamp(entry/7.95,0,1);
+ const entry=p.v,pace=clamp(entry/top,0,1);
  duration*=1+.34*(1-pace);
- duration=Math.max(duration,length/(p.boost>0?10.8:9.3));
+ duration=Math.max(duration,length/(p.boost>0?9.5:8.2));
  // Somersaults keep the speed of the run instead of hanging in the air.
  if(['flip','sideflip','twist','gainer'].includes(type))duration=clamp(length/entry,b.h>.9?.74:b.h>.4?.7:.64,.78);
  if(beat[type]&&p.v>=4.2)duration=length/entry/.9925;

@@ -123,7 +123,7 @@ const begin0=()=>{ready=true;wait=1.95;$('tip').textContent='Prépare-toi';$('le
 let swipe=null,held=null,key=false;
 // A finger still on the screen turns the body as soon as it is in the air.
 // Near the roof, a finger just put down may be asking for a roll: it gets a moment before the body turns.
-const flick=a=>!key&&a.turn>0&&a.duration-a.t<.8&&performance.now()-held.from<110;
+const flick=a=>!key&&a.turn>0&&a.duration-a.t<1&&performance.now()-held.from<110;
 const holding=()=>(held||key)&&!paused&&aloft(p)&&!flick(p.action)?128:0;
 const tapNow=()=>{if(swipe){const s=swipe;swipe=null;act(moves.tap,performance.now()-s.at)}};
 {
@@ -184,7 +184,7 @@ function step(dt,frame){
  if(end){
   const big={drop:.35,dropflip:1,flip:.75,sideflip:.75,twist:.8,gainer:.8,leap:.8,soft:.6,climb:.1,arm:.1,slide:.1,air:1.25}[end]??.4;audio.land(under(),big);if(big>.7)buzz(14);dip=Math.max(dip,big*calm);
   life&&life.puff(p.x,p.floor,p.s,end==='climb'?.3:.95);
- }else if(!p.action&&Math.floor(old/Math.PI)!==Math.floor(p.phase/Math.PI)){audio.step(under(),clamp(p.v/8),Math.floor(p.phase/Math.PI)%2?1:-1);if(life&&p.v>3)life.puff(p.x,p.floor,p.s,.25+p.v*.02,Math.sin(p.yaw)*2,Math.cos(p.yaw)*2)}
+ }else if(!p.action&&Math.floor(old/Math.PI)!==Math.floor(p.phase/Math.PI)){audio.step(under(),clamp(p.v/7.1),Math.floor(p.phase/Math.PI)%2?1:-1);if(life&&p.v>3)life.puff(p.x,p.floor,p.s,.25+p.v*.02,Math.sin(p.yaw)*2,Math.cos(p.yaw)*2)}
 }
 // The gesture and the figure of the coming obstacle, drawn above it; it turns gold once the gesture is made.
 const spot=new T.Vector3();let told='',half=0;
@@ -239,7 +239,7 @@ function draw(dt){
   joy-=dt;crowd.update(p,t,dt,camera,Math.max(fire,joy>0?1:0));drone.update(p,game.hunter,t,dt,game.race.caught);
   light.time.value=t;if(life.update(p,t,dt,camera))audio.wings();
   castHero(p.x,y,-p.s);if(Math.abs(camera.position.x+3-shadowAt)>8)stillShadows(camera.position.x+3+Math.min(6,p.v),false);
-  image?image.render(scene,camera,clamp((p.v-6.8)/2.2)*(p.boost>0?.52:.36)+.1*fire,{fire,punch,beat:audio.pulse**2,time:t%60}):renderer.render(scene,camera);board();
+  image?image.render(scene,camera,clamp((p.v-6)/1.95)*(p.boost>0?.52:.36)+.1*fire,{fire,punch,beat:audio.pulse**2,time:t%60}):renderer.render(scene,camera);board();
 }
 reset();
 let last=performance.now(),frames=0,total=0,before=0,prior=0,settled=false;

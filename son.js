@@ -204,7 +204,7 @@ export function makeSound(){
   update(dt,p,{flow,hunt=0}){
    if(!live())return;
    to(hum.gain,.005*Math.sign(hunt)+.085*hunt*hunt,.12);
-   const a=p.action,speed=clamp((a?a.entry:p.v)/8.6);
+   const a=p.action,speed=clamp((a?a.entry:p.v)/7.6);
    if(!a&&cues.length)cues=[];while(a&&cues.length&&a.t/a.duration>=cues[0][0])cues.shift()[1]();
    // Breath follows effort, one phase in, one phase out.
    if(!a&&speed>.6&&(breath+=dt)>.62){breath=0;api.inhale=!api.inhale;play(api.inhale?'in':'out',.035+.05*(speed-.6)/.4)}

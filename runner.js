@@ -129,15 +129,16 @@ export function athlete(scene){
    const neutral=y;
    switch(type){
     case 'dash':case 'step':{
-     tuck=bump(u,.1,.36,.63,.89);
      const dash=type==='dash',step=type==='step';
+     if(dash)gaze-=.5*w;
+     tuck=dash?bump(u,0,.2,.6,.88):bump(u,.1,.36,.63,.89);
      y=mix(y,rise,w)+leap(A)*arc;
      if(dash)y+=.18*bump(u,.07,.22,.26,.45);
      
-     lean=mix(lean,dash?.48:step?-.49:-.67,w);
+     lean=mix(lean,dash?.7:step?-.49:-.67,w);
      twist=(step?-.56:dash?.11:.18)*tuck*dir;
      tilt=step?.38*dir*tuck:0;
-     handY=b.y+A.target.h;handS=b.s;grip=dash?bump(u,.32,.49,.59,.78):bump(u,.17,.35,.47,.68);
+     handY=b.y+A.target.h;handS=b.s+(dash?.2:0);grip=dash?bump(u,.32,.44,.56,.68):bump(u,.17,.35,.47,.68);
      break;
     }
     case 'kong':
@@ -305,7 +306,7 @@ export function athlete(scene){
     const lateral=['speed','lazy'].includes(type)?.45:.255;
     
     const o=A.target,tx=A.x+A.dx*handS+k*lateral*A.ds,ts=A.s+A.ds*handS-k*lateral*A.dx;
-    plant(l,Math.max(o.x-o.w*.5+.032,Math.min(o.x+o.w*.5-.032,tx)),handY+(.3*(1-grip)),Math.max(o.s-o.d*.5+.032,Math.min(o.s+o.d*.5-.032,ts)),grip,false);l.grip=grip;
+    plant(l,Math.max(o.x-o.w*.5+.032,Math.min(o.x+o.w*.5-.032,tx)),handY+(.3*(1-grip)),Math.max(o.s-o.d*.5+.032,Math.min(o.s+o.d*.5-.032,ts)),grip,false);l.grip=grip;l.on=[Math.max(o.x-o.w*.5+.032,Math.min(o.x+o.w*.5-.032,tx)),handY+(.3*(1-grip)),Math.max(o.s-o.d*.5+.032,Math.min(o.s+o.d*.5-.032,ts))];
    }
   }
   const ledge=(type==='climb'&&u>.5||A?.down&&u<.3);
@@ -348,6 +349,8 @@ export function athlete(scene){
    }
    if(type==='slide'||p.down){root.userData.base=base;root.updateMatrixWorld(true);for(const l of limbs){aboveGround(l.arm,l.elbow,.06);aboveGround(l.elbow,l.hand,.05)}}
    smoothly.join(t,x);
+   // Smoothing must not carry a hand past what it leans on: contact has the last word.
+   if(limbs.some(l=>l.grip>0)){root.updateMatrixWorld(true);for(const l of limbs)if(l.grip>0)plant(l,...l.on,l.grip,false)}
    const firm=A?1-ease(u/.15):p.since===undefined?1:ease(p.since/.14);
    if(firm>.01){
     // A foot still on its way must not cut through the floor.
