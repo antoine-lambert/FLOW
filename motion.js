@@ -15,6 +15,8 @@ export function footfall(p,hit,ds){
   const forecast=p.phase+turn*Math.max(0,left)/p.stride;
   p.launch={id:hit.b.id,phase:Math.round((forecast-.61)/pi)*pi+.61};
  }
+ // What is coming and how far: the body gets ready for it.
+ if(p.launch){p.launch.left=left;p.launch.kind=hit.b.kind}
  // A heavy landing holds the foot down longer before the cadence returns.
  const natural=turn*ds/p.stride*(p.fall?1-.35*Math.exp(-((p.since/.12)**4)):1);
  const adjusted=p.launch?(p.launch.phase-p.phase)*ds/Math.max(ds,.001,left):natural;
@@ -85,6 +87,9 @@ function track(keys,t){
 const thrust=.1,launchV=1/(thrust/2+(1-thrust)**2/(4*(1-thrust/2)));
 const fallG=2*launchV*(1-thrust/2)/(1-thrust)**2;
 const vaultArc=u=>u<thrust?launchV*u*u/(2*thrust):launchV*(u-thrust/2)-fallG*(u-thrust)**2/2;
+// The same with a push of the hands on the way, between two moments: the runner leaves the ground lower and is thrown again.
+const pushed=.95,handsOn=.225,handsOff=.395,middle=(handsOn+handsOff)/2,kick=(fallG*(1-thrust)**2/2-(1-middle)*pushed)/(1-thrust/2);
+const kongArc=u=>{const h=handsOff-handsOn,x=(u-handsOn)/h,lift=x<=0?0:x>=1?u-middle:h*x*x*x*(1-x/2);return u<thrust?kick*u*u/(2*thrust):kick*(u-thrust/2)-fallG*(u-thrust)**2/2+pushed*lift};
 // Height added to the hips by each jump, or 0 when it does not end in a fall.
 export function rise(a){
  switch(a.type){
@@ -126,21 +131,12 @@ export function motion(a,u,neutral,pose){
  let {y,lean,gaze,tilt,twist,spin,grip,tuck,w,roll,handS}=pose;
  // Freeze the running bob at its launch and landing values: only the arc moves the hips.
  const bob=ph=>.049*Math.cos(2*ph-.08);
- const ballistic=()=>mix(neutral+bob(airborne(a,u))-bob(u<.5?a.phase0:a.phase1),at,air)+rise(a)*vaultArc(u);
+ const ballistic=()=>mix(neutral+bob(airborne(a,u))-bob(u<.5?a.phase0:a.phase1),at,air)+rise(a)*(type==='kong'?1.15*kongArc(u):vaultArc(u));
 
  if(rise(a))y=ballistic();
  // A landing higher or lower than the launch.
  if(a.fall)y+=a.fall*(u<.12?u*u/.2256:(u-.06)/.94);
- if(type==='kong'){
-  // Dive, load both palms, then extend the arms and send the feet through.
-  const diveIn=pulse(u,0,.34,.411,.64);
-  // Pitch the hips with the trunk: one stretched line, legs trailing.
-  spin=-.38*pulse(u,.02,.27,.33,.51);
-  lean=mix(lean,-1.47,diveIn)-spin+.34*pulse(u,.416,.526,.685,.9);
-  gaze=mix(gaze,1.08,diveIn);
-  handS=b.s+.1;grip=pulse(u,.17,.3,.43,.57);
-  tuck=pulse(u,.26,.50,.56,.873);
- }else if(type==='speed'){
+ if(type==='speed'){
   tilt=k*1.16*pulse(u,.06,.37,.45,.832);
   lean=mix(lean,-.84,air);
   twist=-k*.24*air;
@@ -198,15 +194,6 @@ export function flightLimb(a,u,lead,tuck,values){
  let {h,n,b0,d,f,o,shoe}=values;
  const out=smooth((u-.54)/.38),release=smooth((u-.38)/.32);
  switch(a.type){
- case 'kong':{
-  const legTuck=lead?tuck:pulse(u,.30,.51,.59,.907);
-  h=mix(lead?.2:-.45,lead?1.83:1.67,legTuck);
-  n=mix(lead?-.93:-.55,lead?-2.5:-2.52,pulse(u,lead?.24:.265,lead?.41:.44,.59,.907));
-  h=mix(h,lead?1.19:-.34,out);n=mix(n,lead?-.87:-1.44,out);
-  b0=1.82+.85*pulse(u,.03,.15,.19,.32)-2.55*smooth((u-.33)/.3)+.2*out; d=.24+.6*pulse(u,.04,.13,.15,.24)+.64*pulse(u,.28,.36,.39,.49)+.39*out;
-  f=.23+.47*pulse(u,.4,.61,.68,.96);o=.114;shoe=-.98+.72*legTuck+.31*out;
-  break;
- }
  case 'speed':
   h=mix(lead?1.6:.23,lead?1.59:1.16,tuck);
   n=mix(lead?-1.27:-.92,lead?-1.35:-2.13,tuck);
@@ -279,7 +266,7 @@ export function groundSolver(pelvis){
  // "to", with the shoe held at the world rotation "sole".
  function reach(l,alpha){
   pelvis.worldToLocal(to).sub(l.thigh.position);
-  const dist=Math.min(.886,Math.max(.15,to.length()));
+  const dist=Math.min(l.most??.886,Math.max(.15,to.length()));
   axis.copy(to).normalize();
   pole.addScaledVector(axis,-axis.dot(pole)).normalize();
   const along=(a*a+dist*dist-b*b)/(2*dist);
