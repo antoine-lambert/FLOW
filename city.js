@@ -46,9 +46,10 @@ export function scan(p,dx,ds,range=4.6){
 export function above(p,range=9.5){
  const dx=Math.sin(p.yaw),ds=Math.cos(p.yaw);let best=null;
  for(const o of supports){
-  const rise=o.y+o.h-p.floor;if(o.foot!==undefined||rise<1.7||rise>2.75||o.y<p.floor+1.9)continue;
+  // Seen from afar, what counts is the floor under the deck, not the one the runner is on.
+  const f=p.far?surface(o.x-o.w/2-1.2,p.s,p.floor):p.floor,rise=o.y+o.h-f;if(o.foot!==undefined||rise<1.7||rise>2.75||o.y<f+1.9)continue;
   const hit=ray(p.x,p.s,dx,ds,o);if(!hit||hit.a<.6||hit.a>range||best&&hit.a>best.a)continue;
-  best={...hit,b:{...o,h:rise},trigger:climbReach(p.v),quick:true};
+  best={...hit,b:{...o,h:rise},floor:f,trigger:climbReach(p.v),quick:true};
  }
  return best;
 }
@@ -66,7 +67,7 @@ function meet(p,dx,ds,o,f,d){
 }
 function edge(p,at,out,dx,ds,d,f){
  const from=supports.find(o=>inside(at(d-.12),at(d-.12,1),o)&&Math.abs(topOf(o,at(d-.12))-f)<.1)??objects[0];
- const base={a:d,end:d,axis:'x',b:from,trigger:.5};
+ const off=p.v>4.2?.95:.5,base={a:d,end:d,lip:d,axis:'x',b:from,trigger:off};
  const spring=airs.find(([x])=>Math.abs(x-at(d))<.6);if(spring)return {...base,air:true,lift:spring[1],trigger:.35};
  // Another roof within reach (always for a tired runner too: nobody stays stuck at an edge), or a wall to catch across the gap.
  if(!p.low)for(let L=d+.3;L<d+Math.min(p.boost>0?6.9:5,.7*(Math.max(5.3,p.v))+.3);L+=.08){
@@ -75,7 +76,7 @@ function edge(p,at,out,dx,ds,d,f){
   // A deck overhead is a ceiling, not a wall to catch.
   if(o&&o.y<f+1.9){
    const top=o.y+o.h-f,hit=ray(p.x,p.s,dx,ds,o);
-   if(hit&&o.kind==='tower'&&top>1.7&&top<2.75&&L-d<2.75&&p.v>3.4)return {...hit,b:{...o,h:top},trigger:hit.a-d+.42,arm:true};
+   if(hit&&o.kind==='tower'&&top>1.7&&top<2.75&&L-d<2.75&&p.v>3.4)return {...hit,b:{...o,h:top},lip:d,trigger:hit.a-d+off,arm:true};
    break;
   }
   const h=surface(at(L),at(L,1),f,.72);
@@ -95,6 +96,22 @@ function edge(p,at,out,dx,ds,d,f){
   if(clear)return {...base,down:true,land:h,fall,far:d+r};
  }
  return {...base,block:true};
+}
+// A jump or a slide on open ground. It ends before whatever comes next: a jump made too early does not go over.
+export function free(p,kind,dx,ds){
+ const low=kind==='duck',v=p.v,f=p.floor,hit=scan({...p,far:true},dx,ds,8);if(v<3)return null;
+ const L=Math.min(v*(low?.62:.6)*.98,hit?(hit.lip??hit.a-(hit.b.kind==='tower'?.75:.4))-.18:9),x=p.x+dx*L,s=p.s+ds*L;
+ let land=f;for(let d=.2;d<=L+.1;d+=.2)land=surface(p.x+dx*Math.min(d,L),p.s+ds*Math.min(d,L),land);
+ if(L<1.2||low&&Math.abs(land-f)>.15)return null;
+ const duration=L/v/.98,under=[0,.5,1].some(k=>roofed(p.x+dx*L*k,p.s,f)),lift=under?.2:Math.max(.42,.72*(duration/.6)**2);
+ return {type:low?'slide':'leap',name:kind,judged:true,target:{id:-1,kind:'none',x,s,w:1,d:1,h:0},entry:v,exit:v*.96,pace:clamp(v/pace0,0,1),x:p.x,s:p.s,dx,ds,yaw:p.yaw,from:p.yaw,side:Math.floor(p.x)%2?1:-1,tx:x,ts:s,length:L,duration,t:0,land,fall:land-f,lift,b:{y:f,h:0,s:L/2,type:low?'slide':'leap'}};
+}
+// No jump at all in front of a gap: the runner falls short and catches the other edge with the hands.
+export function hang(p,hit,dx,ds){
+ const o=supports.find(o=>inside(p.x+dx*hit.far,p.s+ds*hit.far,o)&&Math.abs(topOf(o,p.x+dx*hit.far)-hit.land)<.1),face=o&&ray(p.x,p.s,dx,ds,o);
+ if(!face||face.a<1.2)return null;
+ const h=2.6,length=face.a+1.1,duration=1.75;
+ return {type:'climb',name:'catch',target:{...o,h},sag:p.floor-hit.land+h,entry:p.v,exit:2.4,pace:clamp(p.v/pace0,0,1),x:p.x,s:p.s,dx,ds,yaw:p.yaw,from:p.yaw,side:1,tx:p.x+dx*length,ts:p.s+ds*length,length,duration,t:0,land:hit.land,b:{y:hit.land-h,h,s:face.a,type:'climb'}};
 }
 // Longest landing, up to "most", on the same floor with nothing in the way.
 function runway(p,dx,ds,least,most,land,room){

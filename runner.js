@@ -161,7 +161,7 @@ export function athlete(scene){
      break;
     case 'climb':
      pull=ease((u-.32)/.39);
-     y=mix(y,rise,w)+b.h*(.356*ease(u/.32)+.64*ease((u-.255)/.53)+.004*ease(u));
+     y=mix(y,rise,w)+b.h*(.356*ease(u/.32)+.64*ease((u-.255)/.53)+.004*ease(u))+(A.sag?A.sag*(1-Math.min(1,u/.36)**2):0);
      lean=mix(lean,-.225-.83*bump(u,.37,.57,.67,.91),w);
      gaze+=.55*w;grip=bump(u,.11,.29,.585,.76);handY=b.y+b.h;handS=b.s-.10;
      break;

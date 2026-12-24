@@ -20,7 +20,7 @@ export function makeDrone(scene){
    if(!on){on=true;x=hunter;y=p.floor+2.4}
    // Drawn at half its real distance, so that it shows before it is too late.
    const gap=p.x-hunter;hunter=p.x-gap*.5;
-   const close=Math.max(0,Math.min(1,(13-gap)/11)),goal=caught?p.x-.2:hunter;
+   const close=Math.max(0,Math.min(1,(9.5-gap)/8)),goal=caught?p.x-.2:hunter;
    x+=(goal-x)*(1-Math.exp(-dt*(caught?9:14)));y+=(p.floor+(caught?1.95:2.3)+.16*Math.sin(t*2.7)-y)*(1-Math.exp(-dt*3.5));
    o.visible=true;o.position.set(x,y,-p.s+.35+.2*Math.sin(t*1.7));o.rotation.set(.06*Math.sin(t*2.1),0,-.16-.1*close);
    const aim=Math.atan2(p.x-x,y-p.floor-.8);beam.rotation.z=aim-o.rotation.z;beamPaint.uniforms.force.value=.22+.5*close*(.7+.3*Math.sin(t*14));

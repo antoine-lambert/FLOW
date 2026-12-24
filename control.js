@@ -1,6 +1,6 @@
 import {footfall,takeOff,airborne,fallSpeed,rollExit} from './motion.js';
 import {level} from './niveau.js';
-import {scan,choose,walk,above} from './city.js';
+import {scan,choose,walk,above,free,hang} from './city.js';
 import {wrap,clamp,advance,top} from './arena.js';
 const ease=x=>1-Math.exp(-x);
 export const spawn=()=>({x:0,s:0,v:0,vx:0,stride:1.55,push:0,yaw:Math.PI/2,turn:0,phase:0,prepare:0,land:0,action:null,floor:level.start,started:false,dist:0});
@@ -9,6 +9,14 @@ export function rollOut(p){
  const time=1.42,length=p.v*time,part=.545,dx=Math.sin(p.yaw),ds=Math.cos(p.yaw),x=p.x-dx*length*part,s=p.s-ds*length*part;
  const a=p.action={type:'drop',name:'roll',judged:true,target:null,entry:p.v,exit:p.v,pace:clamp(p.v/top,0,1),b:{y:p.floor,h:0,s:0,type:'drop'},x,s,dx,ds,yaw:p.yaw,from:p.yaw,side:1,tx:x+dx*length,ts:s+ds*length,length,duration:time/1.24,t:0,land:p.floor,prep:0,phase0:p.phase};
  takeOff(p,a);a.t=part*a.duration;p.fall=0;p.land=0;
+}
+// Below this speed the runner, still shaken, gets over things without being asked.
+const slowest=3.6;
+function launch(p,act){
+ p.action=act;act.prep=p.prepare;act.phase0=p.phase;
+ const expected=p.phase+2*Math.PI*act.length/p.stride;
+ act.phase1=Math.max(p.phase+1.5,Math.round((expected+.36)/Math.PI)*Math.PI-.36);
+ takeOff(p,act);p.prepare=0;return act.name??act.type;
 }
 export function travel(p,dt,drive,angle){
  const oldX=p.x,oldS=p.s,oldYaw=p.yaw,oldV=p.v;
@@ -39,23 +47,21 @@ export function travel(p,dt,drive,angle){
   if(p.v<.04&&!drive)p.v=0;
   let dx=Math.sin(p.yaw),ds=Math.cos(p.yaw);
   const hit=p.down?null:p.up&&above(p,4.6)||scan(p,dx,ds);
-  const act=hit&&hit.a<=hit.trigger&&p.v>.12?choose(p,hit,dx,ds):null;
-  const go=hit&&(!hit.block&&(hit.a>hit.trigger||act)||act)&&p.v>.12&&(drive>.01||p.v>2.05);
-  approach=go?hit:null;
+  // Only a springboard works by itself. Anything else waits for the gesture, and is hit when none comes in time.
+  const slow=p.v<slowest,asked=hit&&(hit.air||p.go||slow),due=hit&&p.v>.12&&(asked?hit.a<=hit.trigger:(hit.lip??hit.a-(hit.b.kind==='tower'?.7:.4))<=.08);
+  // Late, or missed: the move is taken up where it should be by now.
+  const held=due&&!asked&&hit.leap?hang(p,hit,dx,ds):null,back=due&&!hit.air&&!held?Math.max(0,hit.trigger-hit.a):0;
+  const act=due?held||choose(back?{...p,x:p.x-dx*back,s:p.s-ds*back}:p,back?{...hit,a:hit.a+back,end:hit.end+back,far:hit.far+back}:hit,dx,ds):null;
+  approach=asked&&(!hit.block||act)?hit:null;
   // Legs still taking a landing are already bent: no extra crouch, and no jump over a pool before they have.
   const taking=p.fall&&p.since<.12;
-  const want=go&&!taking?clamp(1-(hit.a-hit.trigger)/Math.max(.5,p.v*.24),0,1):0;
-  const bent=p.prepare;
+  const want=!approach||taking?0:p.go?1:clamp(1-(hit.a-hit.trigger)/Math.max(.5,p.v*.24),0,1);
   p.prepare+=(want-p.prepare)*ease(dt*26);
-  if(go&&hit.a<=hit.trigger&&!(taking&&p.since<.085&&(hit.b.kind==='pool'&&hit.a>.35||(hit.leap||hit.down)&&hit.a>.12)||(hit.leap||hit.down)&&hit.a>.12&&want-bent>.25)){
-   p.action=act;
-   p.action.prep=bent;
-   p.action.phase0=p.phase;
-   const expected=p.phase+2*Math.PI*p.action.length/p.stride;
-   p.action.phase1=Math.max(p.phase+1.5,Math.round((expected+.36)/Math.PI)*Math.PI-.36);
-   takeOff(p,p.action);
-   begin=p.action.name??p.action.type;p.prepare=0;
-   advance(p,dt);
+  const loose=p.free&&!p.down&&!act?free(p,p.free,dx,ds):null;p.free=null;
+  if(loose){begin=launch(p,loose);advance(p,dt)}
+  else if(act&&!(taking&&p.since<.05&&(hit.lip??1)>.12)){
+   begin=launch(p,act);if(!asked)act.miss=true;else if(!hit.air&&!p.go)act.judged=true;
+   advance(p,dt);for(let i=0;back&&i<60&&(p.x-act.x)*dx+(p.s-act.s)*ds<back&&act.t<act.duration*.36;i++)advance(p,dt);
   }else {
    // The hips follow a step a moment later; on a slope the trunk stays upright instead.
    const from=p.floor,far=p.v*dt;walk(p,dx*far,ds*far);const fell=p.floor-from,even=Math.abs(fell)<far*.6;

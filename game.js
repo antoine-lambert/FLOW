@@ -2,7 +2,7 @@ import * as T from './three.module.min.js';
 import {makeWorld} from './world.js';
 import {airs,level,levels,following} from './niveau.js';
 import {makeDrone} from './drone.js';
-import {aloft,unwind,cost,start,tick,ahead as nextMove,opening,press as moves,surge,round,pack,ghostOf,gates,medals,clock,version} from './course.js';
+import {early,late,aloft,unwind,cost,start,tick,ahead as nextMove,opening,press as moves,surge,round,pack,ghostOf,gates,medals,clock,version} from './course.js';
 import {flight} from './motion.js';
 import {pictos} from './pictos.js';
 import {makeEffects} from './effets.js';
@@ -64,7 +64,7 @@ size();addEventListener('resize',size);
 const audio=makeSound(),unlock=audio.unlock,under=()=>groundAt(p.x,p.s,p.floor);
 const buzz=v=>{try{navigator.vibrate?.(v)}catch{}};
 let game,pressed=0,queued=0,wait=-1,learnt=0,record=[],ghost=null,best=null,next=null;
-const slot='flow-'+level.id,lessonSlot='flow-appris-toits';let ready=false,lastMove=0;
+const slot='flow-'+level.id,lessonSlot='flow-appris-saut';let ready=false,lastMove=0;
 try{best=JSON.parse(localStorage.getItem(slot)||'null');if(best?.v!==version)best=null}catch{}
 let paused=false,p,t=0,camY=0;
 try{learnt=+localStorage.getItem(lessonSlot)||0}catch{}
@@ -72,7 +72,7 @@ $('place').textContent=level.name.toUpperCase();$('kicker').textContent='FLOW / 
 // The level is part of the address, so switching reloads the page.
 for(const id of ['level','other']){$(id).textContent=(id==='level'?'Niveau '+(levels.indexOf(following)+1)+' : ':'')+following.name+' ›';$(id).onclick=()=>{location.href=location.pathname+'?niveau='+following.id}}
 function reset(){
- game=start(true);p=game.p;record=[];pressed=queued=0;swipe=null;wait=ready?1.3:99;$('count').textContent='';audio.reset();fire=punch=dip=joy=0;held=null;$('turns').classList.remove('on');document.body.classList.remove('hot');ghost=best?ghostOf(best.frames):null;effects.clear();paused=false;camY=0;
+ game=start(true);p=game.p;record=[];pressed=queued=0;swipe=null;wait=ready?1.3:99;$('count').textContent='';audio.reset();fire=punch=dip=joy=0;held=null;for(const o of ['turns','grade','blaze'])$(o).classList.remove('on');document.body.classList.remove('hot');ghost=best?ghostOf(best.frames):null;effects.clear();paused=false;camY=0;
  $('hud').hidden=false;$('veil').hidden=true;$('tip').style.opacity=1;$('level').hidden=ready;$('again').hidden=false;$('title').textContent='PAUSE';$('resume').textContent='Reprendre';
  $('time').textContent='0:00,00';$('split').textContent=best?'Record '+clock(best.time):'Or '+clock(medals[0][1]);$('tip').textContent=ready?'Prépare-toi':'Touche l’écran pour partir';
 }
@@ -81,21 +81,21 @@ function pause(){
  paused=!paused;swipe=null;
  $('hud').hidden=paused;$('veil').hidden=!paused;
  if(paused){
-  $('info').innerHTML=(airs.length?'<b>Tremplin orange</b> : en l’air, garde le doigt appuyé pour enchaîner les saltos, relâche pour te déplier avant le toit. Un tour de trop, et c’est la chute. Un glissé vers le bas juste avant de toucher donne une roulade.<br>':'')+'Il court tout seul, le drone aussi. Chaque obstacle a sa figure. Suis la flèche du picto dès qu’il s’affiche : <b>glisse vers le haut</b> pour passer par-dessus, <b>vers le bas</b> pour passer dessous ou descendre. Pile dans le cercle, c’est « Parfait ». Un geste oublié ou faux le fait trébucher, ou tomber si l’obstacle est haut. <b>Glisse vers l’avant</b> : élan, avec une demi-jauge. Garde-la jusqu’à la <b>remplir</b> et tu es <b>en feu</b> : plus rapide, élans moins chers, jusqu’à la première faute.';
+  $('info').innerHTML=(airs.length?'<b>Tremplin orange</b> : en l’air, garde le doigt appuyé pour enchaîner les saltos, relâche pour te déplier avant le toit. Un tour de trop, et c’est la chute. Un glissé vers le bas juste avant de toucher donne une roulade.<br>':'')+'Il court tout seul, le drone aussi. <b>Glisse vers le haut</b> : il saute aussitôt. <b>Vers le bas</b> : il glisse. Fais-le quand il entre dans le cercle : trop tôt, il retombe devant l’obstacle, trop tard, il le percute. Pile dans le cercle, c’est « Parfait ». <b>Glisse vers l’avant</b> : élan, avec une demi-jauge. Garde-la jusqu’à la <b>remplir</b> et tu es <b>en feu</b> : plus rapide, élans moins chers, jusqu’à la première faute.';
  }
 }
 $('pause').onclick=pause;$('restart').onclick=()=>{reset()};$('resume').onclick=pause;$('again').onclick=reset;
 const soundNames=()=>{$('sound').textContent=audio.on?'Son activé':'Son désactivé';$('tune').textContent=audio.tune?'Musique activée':'Musique coupée';$('tune').hidden=!audio.on};soundNames();
 $('sound').onclick=()=>{audio.toggle();soundNames()};$('tune').onclick=()=>{audio.toggleTune();soundNames()};
 // One press per image: a second one waits for the next.
-function act(kind,age=0){if(paused||wait>0)return;const code=kind===moves.low?4:kind|Math.min(30,Math.round(age/10))<<2;lastMove=kind;if(pressed)queued=code;else pressed=code}
+function act(kind,age=0){if(paused||wait>0||kind===moves.tap)return;const code=kind===moves.low?4:kind|Math.min(30,Math.round(age/10))<<2;lastMove=kind;if(pressed)queued=code;else pressed=code}
 // Three short lessons, one bit per gesture already mastered.
 function teach(){
  const a=aloft(p),left=a?a.duration-a.t:0,big=a?learnt&16?!(learnt&32)&&a.turn>6&&left<.75&&left>.1&&'Glisse vers le bas : roulade':holding()?unwind(a)>left-.3&&'Relâche !':a.turn<.1&&left>1&&'Garde le doigt appuyé : il tourne':next?.air&&next.eta<1.9&&!(learnt&16)&&!p.action&&'Grand saut : garde le doigt appuyé en l’air pour tourner';
  if(big){$('tip').textContent=big;$('tip').style.opacity=1;return}
  if(!p.started||wait>0||p.action||game.order){$('tip').style.opacity=!p.started&&wait>9?1:0;return}
- const surgeTip=!(learnt&8)&&game.flow>=cost(game)&&'Glisse vers l’avant : élan';
- const say=next&&next.eta<1.7?next.ask==='low'?!(learnt&4)&&(next.now==='down'?'Glisse vers le bas : descends':'Glisse vers le bas : passe dessous'):next.up?!(learnt&2)&&'Glisse vers le haut : monte sur la passerelle':!(learnt&2)?'Glisse vers le haut : passe par-dessus':surgeTip:surgeTip;
+ const now=next&&next.eta<early+.05,surgeTip=!(learnt&8)&&game.flow>=cost(game)&&'Glisse vers l’avant : élan';
+ const say=next&&next.eta<1.7?next.ask==='low'?!(learnt&4)&&(now?'Glisse vers le bas !':'Attends le cercle, puis glisse vers le bas'):!(learnt&2)?now?'Saute : glisse vers le haut !':'Attends le cercle, puis glisse vers le haut':surgeTip:surgeTip;
  if(say)$('tip').textContent=say;$('tip').style.opacity=say?1:0;
 }
 function learn(n){learnt|=[0,1,2,8,4,16,32][n];try{localStorage.setItem(lessonSlot,learnt)}catch{}}
@@ -133,7 +133,7 @@ const tapNow=()=>{if(swipe){const s=swipe;swipe=null;act(moves.tap,performance.n
  v.onpointermove=e=>{
   // In the air, a flick down lets go and asks for a roll; the reference follows a finger that drifts.
   if(held?.id===e.pointerId){const now=performance.now();if(aloft(p)&&e.clientY-held.y>22){held=swipe=null;act(moves.low);return}held.y+=(e.clientY-held.y)*(1-Math.exp((held.at-now)/120));held.at=now}
-  if(swipe?.id!==e.pointerId)return;const x=e.clientX-swipe.x,y=swipe.y-e.clientY,far=Math.max(Math.abs(x),Math.abs(y));if(far>6)swipe.moving=true;if(far<20)return;
+  if(swipe?.id!==e.pointerId)return;const x=e.clientX-swipe.x,y=swipe.y-e.clientY,far=Math.max(Math.abs(x),Math.abs(y));if(far>6)swipe.moving=true;if(far<16)return;
   swipe=null;act(Math.abs(y)>=Math.abs(x)?y>0?moves.bold:moves.low:x>0?moves.surge:moves.tap)};
  v.onpointerup=e=>{if(held?.id===e.pointerId)held=null;if(swipe?.id===e.pointerId)tapNow()};v.onpointercancel=()=>swipe=held=null;
 }
@@ -144,7 +144,7 @@ addEventListener('keydown',e=>{
  if(e.code==='KeyR')return reset();
  if(paused)return;
  if(wait>9){begin0();return}
- const kind={Space:moves.tap,ArrowUp:moves.bold,KeyE:moves.bold,ArrowDown:moves.low,KeyS:moves.low,ArrowRight:moves.surge,KeyF:moves.surge}[e.code];if(kind===moves.tap||kind===moves.bold)key=true;if(kind)act(kind);
+ const kind={Space:moves.bold,ArrowUp:moves.bold,KeyE:moves.bold,ArrowDown:moves.low,KeyS:moves.low,ArrowRight:moves.surge,KeyF:moves.surge}[e.code];if(kind===moves.tap||kind===moves.bold)key=true;if(kind)act(kind);
 });
 addEventListener('keyup',e=>{if(['Space','ArrowUp','KeyE'].includes(e.code))key=false});
 addEventListener('blur',()=>{swipe=held=null;key=false});
@@ -158,12 +158,14 @@ function step(dt,frame){
   if(n!==was||wait+dt>=(was===2?1.3:1.95)-1e-6){$('count').textContent=n>0?n:'GO';audio.beep(n<=0)}
   if(wait>0)return;
   p.started=true;$('tip').style.opacity=0;setTimeout(()=>{if(wait<=0)$('count').textContent=''},450);
+  // The record starts with a whole image.
+  if(!frame)return;
  }
  const drive=1,dir=round.dir(Math.PI/2);
  const old=p.phase;
  const hold=frame?finger=holding():finger;
  if(frame&&!game.race.done&&p.started)record.push(pack(frame.steps,frame.delta,drive,dir,pressed|hold));
- const {begin,end,grade,gate,finish:over,trip,surge:burst,caught,missed,order,fire:blaze,turned,air}=tick(game,dt,drive,dir,pressed|hold);pressed=queued;queued=0;
+ const {begin,end,grade,gate,finish:over,trip,surge:burst,caught,missed,order,fire:blaze,turned,air}=tick(game,dt,drive,dir,(frame?pressed:0)|hold);if(frame){pressed=queued;queued=0}
  if(turned){audio.turn(turned);buzz(12+6*turned);punch=Math.max(punch,.45*calm);effects.burst(p.x,hips,-p.s,.3+.25*turned);const o=$('turns');o.textContent=turned;o.style.color=['#fff','#ffd75a','#ff7ab8'][Math.min(turned,3)-1];o.classList.remove('on');void o.offsetWidth;o.classList.add('on')}
  if(air){
   $('turns').classList.remove('on');dip=Math.max(dip,(air.rolled?.7:1.5)*calm);effects.burst(p.x,p.floor+.3,-p.s,.6+.4*air.turns);life&&life.puff(p.x,p.floor,p.s,1.3);
@@ -176,7 +178,7 @@ function step(dt,frame){
  if(grade){praise(grade);if(grade==='parfait'||grade==='bien')learn(lastMove)}
  if(trip){trip>1?audio.crash(under()):audio.trip();buzz(trip>1?[90,40,60]:40);if(trip>1&&life)for(let i=0;i<4;i++)life.puff(p.x+i*.5,p.floor,p.s,1,1.5,0)}
  if(p.down&&p.down.t<p.down.stop&&life&&Math.floor(p.down.t*14)!==Math.floor((p.down.t-dt)*14))life.puff(p.x,p.floor,p.s,.6,1,0);
- if(gate&&!over){audio.gate(gate);const d=best&&game.race.t-best.splits[gate-1];$('split').textContent=gate+' / '+gates.length+(best?'  '+(d<0?'−':'+')+Math.abs(d).toFixed(2).replace('.',','):'');$('split').style.color=best?d<0?'#8df0a8':'#ff9d85':'#ffbe80'}
+ if(gate&&!over){audio.gate(gate);const d=best&&game.race.t-best.splits[gate-1];$('split').textContent=gate+' / '+gates.length+(best?'  '+(d<-.005?'−':'+')+Math.abs(d).toFixed(2).replace('.',','):'');$('split').style.color=best?d<.005?'#8df0a8':'#ff9d85':'#ffbe80'}
  if(over){const ended=game;setTimeout(()=>{if(game===ended)finish()},650)}
  if(begin){
   audio.move(begin,p,under());
@@ -189,8 +191,8 @@ function step(dt,frame){
 // The gesture and the figure of the coming obstacle, drawn above it; it turns gold once the gesture is made.
 const spot=new T.Vector3();let told='',half=0;
 function board(){
- const o=$('sign'),show=next&&!(aloft(p)&&p.action.duration-p.action.t>.5)&&next.eta<2.2&&next.left>-.2&&!paused&&p.started;o.hidden=!show;if(!show)return;
- const k=game.order?.kind,bad=game.order?.bad,name=next.air?'air':next.up?'deck':next.fancy&&next.alt&&!p.low?next.alt:next.now,low=next.ask==='low';
+ const o=$('sign'),show=next&&!(aloft(p)&&p.action.duration-p.action.t>.5)&&next.eta<2.2&&next.left>-1.7&&!paused&&p.started;o.hidden=!show;if(!show)return;
+ const k=game.order?.set||!p.action&&next.eta<=early&&next.eta>=-late,bad=!next.air&&next.eta<-late,name=next.air?'air':next.up?'deck':next.fancy&&next.alt&&!p.low?next.alt:next.now,low=next.ask==='low';
  const html='<p class="'+(bad?'bad':k?'on':'')+'"><i>'+(next.air?'●':low?'↓':'↑')+'</i><svg viewBox="0 0 48 48">'+pictos[name]+'</svg></p>';
  if(html!==told){o.innerHTML=told=html;half=o.offsetWidth/2+8}
  spot.set(next.x,next.floor+1.85,0).project(camera);
@@ -219,14 +221,14 @@ function draw(dt){
   const a=p.action,k=ease(a.t/.5),feet=a.b.y+flight(a,a.t);targetY=lerp(a.b.y,a.land+(feet-a.land)*.56,k);
  }else if(p.action){
   const b=p.action.b,k=clamp(p.action.t/p.action.duration);
-  if(b.type==='climb')targetY=b.y+b.h*ease(k*1.25);
+  if(b.type==='climb')targetY=p.action.sag?p.action.land:b.y+b.h*ease(k*1.25);
   else if(b.down)targetY=b.y-b.h*ease((k-.13)*1.28);
   else targetY=b.y+Math.max(0,y-.95-b.y)*.4+(p.action.type==='leap'?p.action.fall*ease(k)*.8:0);
  }
  sideView(dt,targetY);
- audio.update(dt,p,{flow:game.flow,hunt:p.started&&!paused?clamp((13-(p.x-game.hunter))/11,.12):0});
+ audio.update(dt,p,{flow:game.flow,hunt:p.started&&!paused?clamp((9-(p.x-game.hunter))/7.5,.12):0});
  environment(p,t,camera);
- next=nextMove(p,!game.order||game.order.kind===moves.bold);
+ next=nextMove(p,!p.low);
  {
   const all=gates.at(-1)[0],[drones,me,shade]=$('dash').children,at=(o,x)=>o.style.left=clamp(x/all)*100+'%';at(drones,Math.max(0,game.hunter));at(me,p.x);shade.hidden=!ghost;if(ghost)at(shade,ghost.g.p.x);
   $('alarm').style.opacity=.75*clamp((7.5-(p.x-game.hunter))/6)*(.65+.35*Math.sin(t*9));$('flow').className=game.flow>=cost(game)&&!(p.boost>0)&&!aloft(p)?opening(p)?'ready now':'ready':'';

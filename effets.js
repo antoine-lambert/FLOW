@@ -1,6 +1,6 @@
 import * as T from './three.module.min.js';
 import {athlete} from './runner.js';
-import {gates} from './course.js';
+import {gates,early,late} from './course.js';
 // What the rules look like in the scene: take-off ring, finish, trail and ghost.
 export function makeEffects(scene){
  // Checkpoints: a column of light, stronger at its foot.
@@ -22,10 +22,10 @@ export function makeEffects(scene){
   const left=a.duration-a.t,late=left<.45;spotOn.forEach((o,i)=>{o.position.set(a.tx,a.land+.05,-a.ts);o.scale.setScalar(i?1+left*1.3:1);o.material.color.copy(late?tints.bad:tints.up);o.material.opacity=(i?.55:.95)*Math.min(1,a.t*5)});
  }
  function sign(p,next,order){
-  const show=next&&!next.air&&p.action?.type!=='air'&&next.eta<2.2&&next.left>-.35;for(const o of [hoop.ring,hoop.closing])o.visible=!!show;if(!show)return;
-  const x=next.x,y=next.floor+1.02,k=Math.max(0,next.eta),c=order?order.bad?tints.bad:tints.up:tints.tap,now=k<.13;
+  const show=next&&!next.air&&p.action?.type!=='air'&&next.eta<2.2&&next.left>-1.7;for(const o of [hoop.ring,hoop.closing])o.visible=!!show;if(!show)return;
+  const x=next.x,y=next.floor+1.02,k=Math.max(0,next.eta),c=next.eta<-late?tints.bad:tints.tap,now=order?.set||!p.action&&next.eta<=early&&next.eta>=-late;
   hoop.ring.position.set(x,y,.2);hoop.closing.position.set(x,y,.2);hoop.closing.scale.setScalar(1+k*1.5);
-  hoop.ring.material.color.copy(now?tints.up:c);hoop.closing.material.color.copy(now?tints.up:c);hoop.ring.material.opacity=order?1:.6;hoop.closing.material.opacity=Math.max(0,.8-k*1.7);
+  hoop.ring.material.color.copy(now?tints.up:c);hoop.closing.material.color.copy(now?tints.up:c);hoop.ring.material.opacity=now?1:.6;hoop.closing.material.opacity=Math.max(0,.8-k*1.7);
  }
  // Trail behind the runner
  const n=26,path=[],trail=new T.BufferGeometry(),pos=new Float32Array(n*6),fade=new Float32Array(n*2),ids=[];
