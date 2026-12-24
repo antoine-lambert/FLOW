@@ -1,7 +1,7 @@
 import {groundSolver,motion,flightLimb,fallSpeed,spring,rise as leap} from './motion.js';
 import {joiner} from './raccord.js';
 import {surface as floorAt} from './city.js';
-import {drawn,figure,palm,palmAt,share,step,upon} from './figures.js';
+import {drawn,figure,over as crosses,palm,palmAt,share,shown as sketch,step,upon,wide} from './figures.js';
 import * as T from './three.module.min.js';
 import {cel} from './cel.js';
 import {makeBody} from './body.js';
@@ -73,7 +73,7 @@ export function athlete(scene){
   return mass.sub(root.position);
  }
  // In the air it is this point that flies along the arc, and the hips that turn around it. In a run it stays about here.
- const thrown=['air','leap','jump','precision','flip','sideflip','twist','gainer','soft','dropflip','kong','dash'],ahead=.1,above=.05;
+ const thrown=['air','speed','leap','jump','precision','flip','sideflip','twist','gainer','soft','dropflip','kong','dash'],ahead=.1,above=.05;
  const bump=(u,a,b,c,d)=>ease((u-a)/(b-a))*ease((d-u)/(d-c));
  const cycle=(keys,t)=>{
   const n=keys.length,f=(t%1+1)%1*n,i=f|0,k=f-i;
@@ -100,7 +100,7 @@ export function athlete(scene){
   [1.52,.95,.46,.05,.4, 1.75,-1.95,.2,-1.15, .95,.35,.2,.2],
   [1.78,.6,.72,-.12,.3, 1.35,-1.3,-.35,-.75, .3,.7,.2,.1],
   [2,.3,.88,-.1,.2, .8,-.8,-.3,-.5, 0,.9,.15,0]];
- const drawing=blank(),solid=['wall','rail','bench','garden'];let past=null,clock=0,shock=null;
+ const reached=new T.Vector3(),drawing=blank(),brace=blank(),solid=['wall','rail','bench','garden'];let past=null,clock=0,shock=null;
  const to=(o,x,k,z=0)=>o.quaternion.slerp(flail.setFromEuler(flat.set(x,0,z)),k);
  function fallen(d){
   const k=(d.k??(d.back||d.deep?1:ease(d.t/.13)))*(1-ease((d.t-d.end+.24)/.24)),up=clamp((d.t-d.stop)/(d.end-d.stop));let hips;
@@ -152,7 +152,8 @@ export function athlete(scene){
      break;
     }
     case 'kong':case 'dash':w=0;handY=b.y+A.target.h;handS=b.s+palmAt(type);break;
-    case 'speed':case 'lazy':tuck=bump(u,.16,.42,.55,.88);
+    case 'speed':w=0;handY=b.y+A.target.h;handS=b.s;tilt=dir*.72*bump(u,.1,.34,.48,.86);twist=-dir*.3*bump(u,.05,.3,.5,.85);break;
+    case 'lazy':tuck=bump(u,.16,.42,.55,.88);
      y=mix(y,rise,w)+.921*arc;tilt=dir*(type==='speed'?.78:type==='lazy'?.45:1.04)*tuck;twist=-dir*(type==='lazy'?1.1:.34)*w;
      lean=mix(lean,-.65,w);grip=bump(u,.20,.35,.47,.6);handY=b.y+1.14;handS=b.s;
      break;
@@ -193,11 +194,11 @@ export function athlete(scene){
   // A drawn figure shows from the last stride before it to the first one after it.
   let fig=null,when0=u,drive=1;
   if(trip>=0){past={type:'trip',duration:A.duration-A.since,driving:A.driving};fig='trip';when0=trip;drive=-A.driving}
-  else if(A){past=drawn(type)?A:null;if(past){fig=type;drive=-A.driving}}
+  else if(A){const name=sketch(A);past=drawn(name)?A:null;if(past){fig=name;drive=-A.driving}}
   else if(p.down)past=null;
-  else if(past&&p.fall&&(when0=1+since/past.duration)<1.4){fig=past.type;drive=-past.driving}
-  else {past=null;const n=p.launch,[name,time]=upon(n?.sure&&n.kind);if(name&&v>=4.2&&!p.bold){when0=-n.left/v/time;fig=name;drive=Math.round((n.phase-.61)/PI)%2?-1:1}}
-  const shows=fig?share(when0):{top:0,hips:0,legs:0};if(fig)figure(fig,when0,drive,drawing);
+  else if(past&&p.fall&&(when0=1+since/past.duration)<1.4){fig=sketch(past);drive=-past.driving}
+  else {past=null;const n=p.launch,[name,time]=upon(n?.sure&&(!p.bold?n.kind:['wall','leap'].includes(n.kind)&&'flip'));if(name&&v>=4.2){when0=-n.left/v/time;fig=name;drive=Math.round((n.phase-.61)/PI)%2?-1:1}}
+  const shows=fig?share(when0,fig):{top:0,hips:0,legs:0};if(fig)figure(fig,when0,drive,drawing);
   const freedom=(1-w);
   let shown=0,act=0,legs=0;
   {
@@ -240,16 +241,19 @@ export function athlete(scene){
    low.set(mime[4],mime[5],mime[6],mime[7]).normalize().premultiply(bendQ.setFromAxisAngle(side,fold)).toArray(mime,4);
    toward(chest,mime,1,shown);
   }
+  // After a heavy fall the whole body goes down, hands to the ground.
+  const heavy=!A&&!p.down&&p.fall&&since<.5?ease((p.fall-6.6)/1.6)*ease(since/.07)*ease((.5-since)/.2):0;if(heavy)figure('land',since*2,past?-past.driving:1,brace);
    toward(pelvis,drawing,0,shows.hips);toward(chest,drawing,1,shows.top);
+   if(heavy){toward(pelvis,brace,0,heavy);toward(chest,brace,1,heavy)}
   // Bend at mid-back: the hips carry the lower spine, the ribs turn above it.
    low.copy(pelvis.quaternion).slerp(chest.quaternion,.55);
    chest.position.set(0,.17,0).applyQuaternion(low).sub(shift.set(0,.17,0).applyQuaternion(chest.quaternion));
    // The roll already has its own contact path along the back.
    chest.position.multiplyScalar(1-bump(roll,0,.15,.75,1));chest.position.y+=.048;
   head.rotation.set(gaze-.012*breath*rest,-chest.rotation.y*.87-.18*p.turn+.065*settle*rest,-.68*chest.rotation.z+.11*p.turn);
-  toward(head,mime,2,shown*.85);toward(head,drawing,2,shows.top);
+  toward(head,mime,2,shown*.85);toward(head,drawing,2,shows.top);if(heavy)toward(head,brace,2,heavy);
   // A straight leg would snap at the landing: it bends a little just before, more so after a long fall.
-  const give=.75*(A?Math.min(1,fallSpeed(A)/9)*ease((A.t-A.duration+.15)/.13):p.fall?Math.min(1,p.fall/9)*(1-ease(since/.18)):0);
+  const give=(.75+.35*(A?type==='air':!!p.hard))*(A?Math.min(1,fallSpeed(A)/9)*ease((A.t-A.duration+.15)/.13):p.fall?Math.min(1,p.fall/9)*(1-ease(since/.18)):0);
   for(const l of limbs){
    const {side:k,arm,elbow,hand,thigh,shin,foot}=l,lead=k===dir;
    const q=travel+(k<0?.5:0),r=k*Math.sin(phase+.18);
@@ -324,6 +328,10 @@ export function athlete(scene){
     toward(arm,drawing,J+3,shows.top);toward(elbow,drawing,J+4,shows.top);toward(hand,drawing,J+5,shows.top);
     sample.set(0,-1,0).applyQuaternion(arm.quaternion);upper=Math.atan2(-sample.z,-sample.y);
    }
+   if(heavy){
+    toward(arm,brace,J+3,heavy);toward(elbow,brace,J+4,heavy);toward(hand,brace,J+5,heavy);
+    sample.set(0,-1,0).applyQuaternion(arm.quaternion);upper=Math.atan2(-sample.z,-sample.y);
+   }
    // The shoulder rises and slides with the arm instead of staying nailed to the ribs.
    const reachUp=ease((upper-.7)/1.9),swing=Math.sin(Math.max(-1.2,Math.min(1.5,upper)))*(1-reachUp);
    l.shrug.set(-k*.03*reachUp,.05*reachUp+.012*Math.abs(swing),-.04*swing);
@@ -332,7 +340,7 @@ export function athlete(scene){
    // Hands come down onto the obstacle from above.
    const hold=A&&fig?palm(fig,when0,k===drive):grip;
    if(hold&&(fig||!['speed','lazy','step'].includes(type)||!lead)){
-    const lateral=!fig&&['speed','lazy'].includes(type)?.45:.255;
+    const lateral=fig?wide(fig):type==='lazy'?.45:.255;
     
     const o=A.target,tx=A.x+A.dx*handS+k*lateral*A.ds,ts=A.s+A.ds*handS-k*lateral*A.dx;
     plant(l,Math.max(o.x-o.w*.5+.032,Math.min(o.x+o.w*.5-.032,tx)),handY+(.3*(1-hold)),Math.max(o.s-o.d*.5+.032,Math.min(o.s+o.d*.5-.032,ts)),hold,false);l.grip=hold;l.on=[Math.max(o.x-o.w*.5+.032,Math.min(o.x+o.w*.5-.032,tx)),handY+(.3*(1-hold)),Math.max(o.s-o.d*.5+.032,Math.min(o.s+o.d*.5-.032,ts))];
@@ -413,7 +421,7 @@ export function athlete(scene){
    root.updateMatrixWorld(true);
    if(d<0)for(const l of limbs){const low=Math.min(tip(l),support(l.foot,0,-.116,.065)),depth=floorAt(sample.x,-sample.z,base,.1)+.003-low;if(depth>0&&depth<.4)clearFoot(l,depth)}
    // A foot that has landed stays there until it leaves the ground; the shift this takes is given back in the air.
-   const walks=!p.down&&(!A||(u<.15||u>.85)&&!['slide','climb','drop'].includes(type)),fade=Math.exp(-clamp(t-clock,0,.1)/.05);clock=t;
+   const walks=!p.down&&(!A||(u<.06||u>.85)&&!['slide','climb','drop'].includes(type)),fade=Math.exp(-clamp(t-clock,0,.1)/.05);clock=t;
    for(const l of limbs){
     const o=l.stand??={x:0,z:0,dx:0,dz:0,on:false},low=support(l.foot,0,-.116,-.12)-floorAt(sample.x,-sample.z,base,.1);let on=walks&&Math.abs(l.stance)<.2&&low<(o.on?.03:.012);
     if(on){if(!o.on){o.x=sample.x+o.dx;o.z=sample.z+o.dz}o.dx=o.x-sample.x;o.dz=o.z-sample.z;on=Math.hypot(o.dx,o.dz)<.25}
@@ -421,14 +429,22 @@ export function athlete(scene){
     o.on=on;if(Math.abs(o.dx)+Math.abs(o.dz)>5e-4)clearFoot(l,0,o.dx,o.dz);
    }
    // A figure that succeeds goes over: a foot on its way rises along a slope up to the edge of the obstacle.
-   if(A&&(trip>=0||drawn(type)&&!A.botch))for(const l of limbs)for(const z of [-.12,.065]){
+   if(A&&(trip>=0||crosses(type)&&!A.botch))for(const l of limbs)for(const z of [-.12,.065]){
     const low=support(l.foot,0,-.116,z),far=Math.abs((sample.x-A.x)*A.dx-(sample.z+A.s)*A.ds-A.b.s)-A.target.w/2,depth=A.b.y+A.target.h+.015-1.6*Math.max(0,far)-low;
     if(depth>0&&depth<.5)clearFoot(l,depth);
    }
-   if(A&&fig)for(const l of limbs){
+   // A deck hangs in the air: nothing under its edge to push on.
+   if(A&&fig&&!(type==='climb'&&(A.target.y||0)>A.b.y+.3))for(const l of limbs){
     const at=step(fig,when0,l.side===drive);if(!at?.[0])continue;
-    const [k,along,up]=at,front=up<0?-A.target.w/2:0,low=support(l.foot,0,-.116,-.12);
-    clearFoot(l,k*(A.b.y+A.target.h+up-low),k*(A.x+A.dx*(A.b.s+front+along)-sample.x));
+    const [k,along,up]=at,front=up<0&&type!=='climb'?-A.target.w/2:0,low=support(l.foot,0,-.116,-.12);
+    // Only as far as the leg reaches.
+    const goal=A.x+A.dx*(A.b.s+front+along),height=A.b.y+A.target.h+up;l.thigh.getWorldPosition(reached);const near=k*ease((1.02-Math.hypot(goal-reached.x,height-reached.y))/.22);
+    if(near>.001)clearFoot(l,near*(height-low),near*(goal-sample.x));
+   }
+   for(const l of limbs){
+    const k=heavy*palm('land',since*2,l.side>0);if(k<.02){l.brace=null;continue}
+    // The palm stays where it meets the ground.
+    if(!l.brace){support(l.hand,0,-.104,0);l.brace=[sample.x,base+.02,-sample.z]}plant(l,...l.brace,k,false);
    }
    for(const l of limbs)if(l.grip>0)plant(l,...l.on,l.grip,false);
   }
