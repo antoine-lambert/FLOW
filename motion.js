@@ -1,7 +1,8 @@
 // FLOW — locomotion and contact planning. Distances in metres, angles in radians.
 import * as T from './three.module.min.js';
 import {surface} from './city.js';
-import {arc,lands,over,paced,pick,shown,tall} from './figures.js';
+import {tail} from './arena.js';
+import {arc,bend,lands,over,paced,pathOf,pick,shown,tall} from './figures.js';
 const pi=Math.PI, turn=pi*2, sat=x=>Math.max(0,Math.min(x,1));
 const mix=(a,b,t)=>a+(b-a)*t, smooth=x=>sat(x)**2*(3-2*sat(x));
 const pulse=(u,a,b,c,d)=>smooth((u-a)/(b-a))*smooth((d-u)/(d-c));
@@ -18,7 +19,7 @@ export function footfall(p,hit,ds,sure){
   p.launch={id:hit.b.id,phase:Math.round((forecast-.61)/pi)*pi+.61};
  }
  // What is coming and how far: once the move is certain, the body gets ready for it.
- if(p.launch){p.launch.sure=sure;p.launch.left=left;p.launch.kind=hit.leap?'leap':hit.arm?'arm':hit.air||hit.down?'':hit.b.kind;p.launch.turn=hit.b.turn}
+ if(p.launch){p.launch.sure=sure;p.launch.left=left;p.launch.kind=hit.beside?hit.name:hit.b.kind==='tower'&&!hit.leap&&hit.b.h>2.75?hit.b.hold?'dyno':'runup':hit.leap?'leap':hit.arm?'arm':hit.air||hit.down?'':hit.b.kind;p.launch.turn=hit.b.turn}
  // A heavy landing holds the foot down longer before the cadence returns.
  const natural=turn*ds/p.stride*(p.fall?1-.45*Math.exp(-((p.since/.17)**4))+(p.mark<0?.24*smooth((p.since-.15)/.08)*(1-smooth((p.since-.5)/.2)):0):1); // and one more step after a poor one
  const adjusted=p.launch&&(sure||left>0)?(p.launch.phase-p.phase)*ds/Math.max(ds,.001,left):natural;
@@ -40,11 +41,13 @@ export function takeOff(p,a){
  a.driving=support%2===0?-1:1;
  // The free leg leads the figure: the foot on the ground is the one that pushes.
  if(!['slide','climb','drop'].includes(a.type))a.side=a.driving;
- a.show=pick(a.type,a.name==='roll'?{}:{turn:a.target?.turn,rough:p.rough,fast:p.boost>0||p.v>8});
+ a.show=a.figure??pick(a.type,a.name==='roll'?{}:{turn:a.target?.turn,rough:p.rough,fast:p.boost>0||p.v>8});
  // Foot that reaches forward on the way out. Flip parity for the second step.
  const lead=lands(shown(a))==='d'?-a.driving:a.driving;
  let touchdown=Math.round((p.phase+turn*a.length/p.stride+.365)/pi);
  if((touchdown%2===0?1:-1)!==lead)touchdown++;
+ // On a wall beside the run, the feet keep their order: one after the other, up to the landing.
+ if(a.steps){touchdown=support+a.steps.length+1;a.feet=a.steps.map((u,i)=>[u,support+1+i])}
  a.phase1=touchdown*pi-(rise(a)?.5:.365);
  a.rate=turn/p.stride;
  if(a.type==='drop'){
@@ -69,6 +72,9 @@ export function takeOff(p,a){
 // Do not cycle the feet through the vault. Carry the entry velocity into a
 // held takeoff pose, then unfreeze the receiving leg before ground contact.
 export function airborne(a,u){
+ if(a.feet){
+  return bend([[0,a.phase0],...a.feet.map(([v,n])=>[v,n*pi]),[1,a.phase1]],u);
+ }
  // The stride dies out in the same time, however long the flight.
  const k=.078*Math.min(1,.8/a.duration),fade=(x,v)=>v*a.rate*a.duration*k*(1-Math.exp(-x/k));
  const entry=a.phase0+fade(u,a.entry),exit=a.phase1-fade(1-u,a.exit);
@@ -98,6 +104,7 @@ export function rise(a){
  switch(a.type){
  case 'leap':return a.lift;
  case 'kong':return .66;
+ case 'pop':return a.target.h-.6;
  case 'speed':return .74;
  case 'lazy':return .935;
  
@@ -111,11 +118,22 @@ export function rise(a){
 }
 // Height of a thrown body above its take-off: a short push, then gravity alone.
 export const gravity=11.4;const shove=.08;
+// Along a wall: a jump, a push of the foot at each step, the same gravity between them. The pushes are shared so that the
+// body comes down exactly on the roof that waits.
+const pull=10.6,pushTime=n=>n>2?.13:.16;
+export function hops(a){
+ const T=a.duration,n=a.steps.length,first=[.85,1,1.25][Math.min(n,3)-1],span=pushTime(n);
+ return {first,span,kick:(a.fall+pull*(T-shove)**2/2)/(first*(T-shove/2)+a.steps.reduce((v,u)=>v+T-u*T,0))};
+}
+export function hop(a,t){
+ const v=a.first*a.kick;let y=t<shove?v*t*t/2/shove:v*(t-shove/2)-pull*(t-shove)**2/2;
+ for(const u of a.steps){const s=t-u*a.duration+a.span/2;y+=a.kick*(s<=0?0:s<a.span?s*s/2/a.span:s-a.span/2)}return y;
+}
 export const flight=(a,t)=>t<shove?a.lift*t*t/2/shove:a.lift*(t-shove/2)-gravity*(t-shove)**2/2;
 // Leaving a platform on the feet: hop up, then one fall down to the lower ground.
 const hopOf=a=>a.type==='dropflip'?.5*a.duration*4.4:.16;
 const sail=(a,u)=>.87+hopOf(a)*u-(a.b.h-.06+hopOf(a))*u*u;
-export const fallSpeed=a=>a.type==='air'?9:['soft','dropflip'].includes(a.type)?(2*(a.b.h-.06)+hopOf(a))/a.duration:
+export const fallSpeed=a=>a.type==='air'?9:a.steps?Math.max(2.5,(hop(a,a.duration-.01)-hop(a,a.duration))/.01):['soft','dropflip'].includes(a.type)?(2*(a.b.h-.06)+hopOf(a))/a.duration:
  (rise(a)*(fallG*(1-thrust)-launchV)-(a.fall||0)/.94)/a.duration;
 // Hip height above the ground through the roll, and its even rotation.
 const rollPath=[[-.1,1.45],[0,.93],[.05,.75],[.11,.635],[.18,.585],[.26,.597],[.36,.575],[.46,.543],[.54,.4],[.6,.27],[.66,.185],[.71,.185],[.77,.25],[.87,.41],[1,.58]];
@@ -139,6 +157,13 @@ export function motion(a,u,neutral,pose){
  const ballistic=()=>mix(neutral+bob(airborne(a,u))-bob(u<.5?a.phase0:a.phase1),at,air)+(over(fig)?arc(fig,paced(fig,u,a.b.s/a.length))+(a.target.h-tall(fig))*pulse(u,0,.3,.55,1):rise(a)*vaultArc(u));
 
  if(rise(a))y=ballistic();
+ let aside=0;
+ if(a.steps){
+  // Out to the wall for the first step, back over the line for the landing; the body leans away from the wall, on its feet.
+  y=neutral+bob(airborne(a,u))-bob(u<.5?a.phase0:a.phase1)+hop(a,u*a.duration);w=0;
+  const [p,q]=[a.steps[0],a.steps.at(-1)],on=smooth(u/p)*smooth((1-u)/(1-q));aside=(a.steps.length>2?.27:.34)*on;tilt=-(a.steps.length>2?.58:.42)*on;
+  return {y,lean:lean-.05*on,gaze,tilt,twist,spin,grip:0,tuck:0,w,handS,roll,aside};
+ }
  // A landing higher or lower than the launch.
  if(a.fall)y+=a.fall*(u<.12?u*u/.2256:(u-.06)/.94);
  if(type==='jump'||type==='leap'||type==='precision'){
@@ -178,6 +203,11 @@ export function motion(a,u,neutral,pose){
   lean=mix(lean,-.79,tuck);
   gaze=mix(gaze,-1.02,tuck);
  }else if(type==='climb'){
+  if(a.figure){
+   // Up a tall wall: the path is drawn with the figure, for any height.
+   const v=tail(a,u);y=mix(neutral,b.y+pathOf(a.figure,u,b.h,a.target.hold),pulse(u,0,.09,.86,1))+(u>.5?b.h*(1-pulse(u,0,.09,.86,1)):0);
+   return {y,lean,gaze,tilt,twist,spin,grip:0,tuck,w:pulse(u,0,.1,.86,1),handS,roll};
+  }
   grip=pulse(u,.125,.301,.51,.68);
   lean-=.13*pulse(u,.39,.54,.67,.83);
   // The arms take the weight: the hips swing below them before the pull.
@@ -277,7 +307,14 @@ export function groundSolver(pelvis){
   to.y+=depth;to.x+=x;to.z+=z;
   reach(l,1);
  }
- // Press the sole flat against a wall. "n" points from the wall to the runner.
+ // Press the sole flat against a wall beside the run: its ball at x, y, z, the toes forward and a little up; "peel" lifts the heel.
  const X=new T.Vector3(),Y=new T.Vector3(),Z=new T.Vector3(),basis=new T.Matrix4();
- return {plantFoot,clearFoot};
+ function press(l,x,y,z,dx,dz,alpha,peel=0){
+  const up=.42;Y.set(-dz,0,dx).normalize();Z.set(-dx*Math.cos(up),-Math.sin(up),-dz*Math.cos(up));
+  // The heel comes off the wall around the ball of the foot.
+  Z.applyAxisAngle(X.crossVectors(Y,Z).normalize(),-peel);Y.crossVectors(Z,X);
+  basis.makeBasis(X,Y,Z);sole.setFromRotationMatrix(basis);
+  to.set(x,y,z).addScaledVector(Y,.116).addScaledVector(Z,.12);pole.set(l.side*.05,.15,-1);reach(l,alpha);
+ }
+ return {plantFoot,clearFoot,press};
 }

@@ -26,7 +26,7 @@ export function dressCity({shape,serve,fine,nearby,box,pole,tile,orb,tree,palm,f
   for(let k=0;k<n;k++){
    const i=(k+.5)*pitch-L/2;
    // Reached from the floor below, or by a jump across an alley.
-   const rise=[.9,2.4].map(d=>top-surface(...at(i,d),top-1)).find(r=>r>=1.7&&r<=2.75);
+   const rise=[.9,2.4].map(d=>top-surface(...at(i,d),top-1)).find(r=>r>=1.7&&r<=(level.tall?4:2.75));
    if(!rise||!free(i,top-.3)||covered(...at(i,-.7),top+.3))continue;
    put(i,top-.15,.016,pitch,.17,.03,orange);
    if(k%2===0||n<3){used.push(i);for(const j of [-1,1])for(const q of [0,.23])put(i+j*.225,top-rise+1.15+q,.02,.58,.096,.03,chalk,-j*.58)}
@@ -183,6 +183,26 @@ export function dressCity({shape,serve,fine,nearby,box,pole,tile,orb,tree,palm,f
   const top=b.y+b.h;let used=.4;
   if(top>4.4){art.wall('fresque',west+2.5,top/2-.25,front-.02,4.1,2.8,0,-1);used=5}
   for(let i=used+.9;i<b.w-1.4;i+=1.7){const room=topOf(b,west+i+.6)-.9;if(room>2.6)art.wall('lierre',west+i,1.32,front-.022,1.4,2.5,0,-1);else if(room>1.4)art.wall('affiche'+Math.floor(rand()*5),west+i,1.45,front-.022,.56,.74,0,-1,.05)}
+ }
+ // A wall to step on beside a gap: a chimney stack or a blind gable, with a painted band where the feet land.
+ function flank(b){
+  const wall=walls[(b.id+3)%walls.length],top=b.h,front=b.s-b.d/2,wide=b.look==='pignon',n=wide?5:1;
+  box(b.x,top/2,b.s,b.w,top,b.d,wall);box(b.x,.6,b.s,b.w+.05,1.2,b.d+.05,F.shade(wall,.84));
+  box(b.x,top+.03,b.s,b.w+.16,.14,b.d+.16,chalk);
+  if(wide)for(const k of [-1,1])box(b.x,top+.55,b.s+k*b.d*.25,b.w+.2,.16,b.d*.56,0xce6741,0,k*.33);
+  else for(const k of [-1,1])pole(b.x+k*.5,top+.36,b.s,.42,.56,.42,terra);
+  for(const j of [-1,1])for(let y=1.5,q=0;y<top-.4;y+=.42,q++){const w=q%2?.4:.24;box(b.x+j*(b.w/2-w/2),y,front-.012,w,.3,.045,F.shade(wall,1.13))}
+  box(b.x,b.mark,front-.012,b.w-(wide?.5:.36),.74,.03,orange);for(const k of [-1,1])box(b.x,b.mark+k*.41,front-.016,b.w-(wide?.5:.36),.07,.036,chalk);
+  // Chevrons that point the way.
+  for(let i=0;i<n;i++)for(const q of wide?[0]:[-.26,.26])for(const j of [-1,1])box(b.x+(i-(n-1)/2)*1.42+q,b.mark+j*.13,front-.032,.4,.09,.02,chalk,-j*.75);
+  if(!art)return;
+  if(wide){art.wall('fresque',b.x-.9,b.mark+2.75,front-.02,4.1,2.8,0,-1);art.wall('lierre',b.x+b.w/2-.8,b.mark-2,front-.022,1.4,2.5,0,-1)}
+  else art.wall('affiche'+b.id%5,b.x,b.mark-1.35,front-.022,.62,.82,0,-1,.04);
+ }
+ for(const b of objects){
+  if(b.kind==='side'){flank(b);nearby(b.x,b.h/2,b.s,20)}
+  // A first hold on a tall wall: a stone cornice with an orange lip.
+  if(b.kind==='ledge'){box(b.x+.02,b.y+.06,b.s,b.w+.04,.12,b.d,orange);box(b.x+.05,b.y-.03,b.s,b.w-.06,.1,b.d-.1,chalk);for(let i=-1;i<=1;i++)box(b.x+.06,b.y-.16,b.s+i*1.1,.1,.2,.16,chalk)}
  }
  for(const b of towers){
   if(b.look==='tremplin')springboard(b);else if(b.foot!==undefined)incline(b);else

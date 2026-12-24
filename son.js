@@ -171,7 +171,10 @@ export function makeSound(){
    const hands=()=>{for(const [i,u] of slaps(shown(a)).entries()){const s=i%2?.16:-.16;cues.push([u,()=>{play('slap',.42,1,s);play(what,.2,1.25,s);if(a.target?.kind==='rail')play('ring',.3,1,s)}])}};
    const foot=(u,g=.34,m=what)=>cues.push([u,()=>play(m,g,1)]);
    const over=()=>{hands();if(shown(a)==='step')foot(.28)};
-   ({kong:over,speed:over,lazy:over,dash:over,step:over,climb:()=>{hands();foot(.42,.24);foot(.52,.2);foot(.8,.28)},slide:()=>cues.push([.16,()=>play('scrape',.4)]),
+   // Steps on a wall beside the run, or on the face of a tall one.
+   if(a.steps)for(const [i,u] of a.steps.entries())cues.push([u,()=>{play('stone',.5,1.05,i%2?.12:-.12);play('thud',.34,1.3)}]);
+   const face=()=>{hands();for(const u of a.figure==='dyno'?[.18,.57]:[.18,.35])foot(u,.42);if(a.figure==='dyno')cues.push([.38,()=>play('whoosh',.3,1.1)],[.49,()=>{play('slap',.5);play(what,.24,1.2)}]);foot(.84,.28)};
+   if(a.figure&&type==='climb')face();else ({pop:()=>{foot(.18,.46);over()},kong:over,speed:over,lazy:over,dash:over,step:over,climb:()=>{hands();foot(.42,.24);foot(.52,.2);foot(.8,.28)},slide:()=>cues.push([.16,()=>play('scrape',.4)]),
      drop:()=>cues.push([.54,()=>{play('thud',.75);play('roll',.6)}]),gainer:()=>cues.push([.4,()=>play('whoosh',.3,1.25)]),dropflip:()=>cues.push([.4,()=>play('whoosh',.3,1.2)]),
      flip:()=>cues.push([.4,()=>play('whoosh',.28,1.3)]),sideflip:()=>cues.push([.4,()=>play('whoosh',.28,1.3)]),twist:()=>cues.push([.35,()=>play('whoosh',.32,1.35)])})[type]?.();
    cues.sort((x,y)=>x[0]-y[0]);

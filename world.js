@@ -81,7 +81,7 @@ export function makeWorld(scene,sunWay){
  const terra=0xcd6344,sea=0x286070,cement=0xc4bfba;
  crisp=true;
  for(const b of objects){
-  if(b.kind==='tower'||b.kind==='post')continue;
+  if(['tower','post','side','ledge'].includes(b.kind))continue;
   lift=b.y||0;
   const {x,s,w,d,h,kind}=b,rot=w<d,L=Math.max(w,d),D=Math.min(w,d);
   function rect(i,y,j,a,H,c,color,ang=0){
@@ -91,7 +91,7 @@ export function makeWorld(scene,sunWay){
    rect(0,.01,k*(D*.5+.32),L+.46,.008,.075,chalk);
    for(let j of [-1,1])rect(j*(L/2+.24),.012,k*(D/2+.12),.065,.01,.46,chalk);
   }
-  if(kind==='wall'){
+  if(kind==='wall'||kind==='block'){
    rect(0,h*.5,0,L,h-.01,D,0x81798a);
    rect(0,h-.133,0,L+.03,.17,D+.026,orange);
    rect(0,h-.029,0,L+.075,.062,D+.076,chalk);
@@ -135,7 +135,7 @@ export function makeWorld(scene,sunWay){
    for(let i of [-1,1])rect(i*L*.35,.217,0,.18,.434,D*.84,navy);
    for(let j=-2;j<=2;j++)rect(0,.47,j*D*.2,L,.118,D*.178,j%2?0xc47743:0xe79852);
   }
-  if(kind==='wall'){
+  if(kind==='wall'||kind==='block'){
    for(let k of [-1,1]){
     for(let i=0;i<Math.floor(L);i++){
      const off=(i+.5-Math.floor(L)/2)*.92;

@@ -56,7 +56,7 @@ export function travel(p,dt,drive,angle){
   // Only a springboard works by itself. Anything else waits for the gesture, and is hit when none comes in time.
   const slow=p.v<slowest,asked=hit&&(hit.air||p.go||slow),due=hit&&p.v>.12&&(asked?hit.a<=hit.trigger:(hit.lip??hit.a-(hit.b.kind==='tower'?.7:.4))<=.08);
   // Late, or missed: the move is taken up where it should be by now.
-  const held=due&&!asked&&hit.leap?hang(p,hit,dx,ds):null,back=due&&!hit.air&&!held?Math.max(0,hit.trigger-hit.a):0;
+  const held=due&&!asked&&(hit.leap||hit.beside)?hang(p,hit,dx,ds):null,back=due&&!hit.air&&!held?Math.max(0,hit.trigger-hit.a):0;
   const act=due?held||choose(back?{...p,x:p.x-dx*back,s:p.s-ds*back}:p,back?{...hit,a:hit.a+back,end:hit.end+back,far:hit.far+back}:hit,dx,ds):null;
   approach=asked&&(!hit.block||act)?hit:null;
   // The end of a springboard is above the runner: look for it on purpose.

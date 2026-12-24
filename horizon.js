@@ -1,6 +1,6 @@
 // Behind the roofs, seen from the south: one backdrop for each level.
 const chalk=0xfff3d9,navy=0x283757,terra=0xcd6344;
-export function horizon(all){({toits,port}[all.level.id]??port)(all)}
+export function horizon(all){({toits,port,village}[all.level.id]??port)(all)}
 function toits({ink,flush,rand,pick,water,along,level,box,pole,orb,cone,tree,palm,building}){
  // The harbour lies between A and B; the upper town goes on past the finish.
  const [A,B]=level.harbour,E=along(level.flag[0])+48,mid=(A+B)/2,wide=B-A;
@@ -38,6 +38,32 @@ function toits({ink,flush,rand,pick,water,along,level,box,pole,orb,cone,tree,pal
  flush(false,false);
  for(let i=0;i<20;i++)orb(-120+i*37,-9,330+rand()*90,120,52+44*rand(),70,pick([0x648ea1,0x679398,0x839fa1]));
  flush(false,false);
+}
+// The hill behind the village: its houses climb it in rows, up to a church, between olive trees; far mountains in the mist.
+function village({ink,flush,rand,pick,along,level,box,pole,orb,cone,tree,building}){
+ const E=along(level.flag[0])+60;
+ box(E/2-30,-1,-4,E+90,2,60,0xe2c0a0);
+ for(let k=0;k<5;k++)box(E/2-30,k*2.6-1.6,31+k*13,E+260,3.4,15,[0x8fa36a,0x7f9a6c,0x7b9478,0x7a908a,0x7c8f9c][k]);
+ flush(false);
+ ink([.1,.9,1.6]);
+ for(let x=-40;x<E;x+=12.4){building(x,18+rand()*2,10,8,5+rand()*4.5);flush(false)}
+ ink([1,2,4]);
+ // Fewer houses higher up, gathered around the church.
+ for(let k=1;k<4;k++)for(let x=-70;x<E+50;x+=10.8){const near=1-Math.min(1,Math.abs(x-E*.55)/(E*.5));if(rand()<.9-k*.22+near*.3)building(x+rand()*3,30+k*13,9.4,9,8+k*3.4+rand()*4+near*k*2.4,false);if(rand()<.4)flush(false,false)}
+ flush(false,false);
+ for(const [x,s,h] of [[E*.55,70,42],[E*.2,46,25],[E*.86,48,27]]){
+  box(x,h/2,s,5.4,h,5.4,0xe3a27c);for(const j of [h-6,h-.3,h+.3])box(x,j,s,6,.3,6,0xffe6c0);
+  for(const n of [-1,1])box(x+n*1.05,h-3,s-2.75,1.1,3,.17,navy);
+  cone(x,h+3,s,4,5.4,0xc05a3c);pole(x,h+6.4,s,.12,1.8,.12,navy);
+ }
+ box(E*.55+9,15,71,14,30,9,0xf0c39c);for(const k of [-1,1])box(E*.55+9,31.4,71+k*2.4,14.6,.5,5.6,0xce6741,0,k*.4);
+ flush(false,false);
+ // Cypresses and olive trees.
+ for(let x=-36;x<E;x+=7.9){if(rand()<.62)tree(x,0,11.4,1.4+rand()*.3);if(rand()<.4)flush(false)}
+ flush(false);
+ for(let i=0;i<70;i++){const k=1+Math.floor(rand()*4),x=-60+rand()*(E+90),h=5+rand()*4;cone(x,k*2.6+h/2,24+k*13,1.1,h,pick([0x3d6b4e,0x2f5c4a,0x4a7a52]))}
+ flush(false,false);ink(null);
+ for(let k=0;k<3;k++){for(let i=0;i<19;i++)orb(-190+i*42,-14+k*6,170+k*110+rand()*30,120,44+k*34+30*rand(),60,[0x86a5a0,0x9db0b8,0xc3bcc0][k]);flush(false,false)}
 }
 // Docks: a quay, the basin with its ships and cranes, the town on the far shore.
 function port({ink,flush,rand,pick,water,level,box,pole,orb,cone,palm,building}){

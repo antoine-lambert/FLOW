@@ -1,8 +1,8 @@
 // Moving through stacked floors: what lies ahead, and which move answers it.
 import {topOf,airs} from './niveau.js';
-import {flight,gravity} from './motion.js';
-import {objects,inside,ray,plan,daring,reachOf,climbReach,clamp,limit,top as pace0} from './arena.js';
-const supports=objects.filter(o=>o.kind==='tower');
+import {flight,gravity,hops} from './motion.js';
+import {objects,inside,ray,plan,daring,reachOf,climbReach,clamp,limit,tallest,top as pace0} from './arena.js';
+const supports=objects.filter(o=>o.kind==='tower'),sides=objects.filter(o=>o.kind==='side').sort((a,b)=>a.x-b.x),ledges=objects.filter(o=>o.kind==='ledge');
 // Height of the floor under a point, for someone standing at height f.
 export function surface(x,s,f,up=.35){
  let y=0;
@@ -60,7 +60,7 @@ function meet(p,dx,ds,o,f,d){
  if(!p.far&&Math.abs(f-p.floor)>.2||o.kind==='post')return block;
  if(o.kind==='tower'){
   if(top<=1)return {...hit,b:o,leap:true,land:o.y+o.h,far:d+.95,trigger:1.3};
-  const b={...o,h:top};return {...hit,b,trigger:climbReach(p.v),block:top<1.7||top>2.75,wall:o.y<f+.1&&top>1.4};
+  const edge=top>2.75&&ledges.find(l=>Math.abs(l.x+l.w/2-(o.x-o.w/2))<.3),b={...o,h:top,hold:edge?edge.y+edge.h-f:0};return {...hit,b,trigger:climbReach(p.v),block:top<1.7||top>(edge?4.6:tallest),wall:o.y<f+.1&&top>1.4};
  }
  if(Math.abs(o.y-f)>.2)return block;
  return {...hit,b:o,trigger:reachOf(o,p)};
@@ -69,6 +69,7 @@ function edge(p,at,out,dx,ds,d,f){
  const from=supports.find(o=>inside(at(d-.12),at(d-.12,1),o)&&Math.abs(topOf(o,at(d-.12))-f)<.1)??objects[0];
  const off=p.v>4.2?.95:.5,base={a:d,end:d,lip:d,axis:'x',b:from,trigger:off};
  const spring=airs.find(([x])=>Math.abs(x-at(d))<.6);if(spring)return {...base,air:true,lift:spring[1],trigger:.35};
+ const beside=beyond(at,d,f);if(beside)return {...base,...beside};
  // Another roof within reach (always for a tired runner too: nobody stays stuck at an edge), or a wall to catch across the gap.
  if(!p.low)for(let L=d+.3;L<d+Math.min(p.boost>0?6.9:5,.7*(Math.max(5.3,p.v))+.3);L+=.08){
   if(out(L+.5))break;
@@ -97,6 +98,22 @@ function edge(p,at,out,dx,ds,d,f){
  }
  return {...base,block:true};
 }
+// Walls beside the gap: where the feet go on them, and the roof that waits behind.
+function beyond(at,d,f){
+ const x0=at(d),list=[];let end=x0;
+ for(const o of sides){const a=o.x-o.w/2,b=o.x+o.w/2;if(b>x0+.8&&a<end+(list.length?3.6:4.2)&&o.y<f+(list.length?1.6:.6)&&o.y+o.h>f+1.4){list.push(o);end=b}}
+ if(!list.length)return null;
+ for(let L=d+.5;L<d+12;L+=.08){
+  const h=surface(at(L),at(L,1),f,2.6);if(h<=f-1.25||Math.abs(surface(at(L+.6),at(L+.6,1),h,.1)-h)>.05||solid(at(L+.6),at(L+.6,1),h))continue;
+  const edge=at(L),on=list.filter(o=>o.x-o.w/2<edge-.8);if(!on.length)return null;const feet=on.flatMap(o=>{
+   if(o.w<=3)return [o.x];
+   const a=Math.max(o.x-o.w/2+.4,x0+.85),b=Math.min(o.x+o.w/2-.4,edge-1.15),n=Math.max(1,Math.round((b-a)/1.6));
+   return Array.from({length:n+1},(_,i)=>a+(b-a)*i/n);
+  });
+  return {beside:feet,b:on[0],name:on[0].w>3?'wallrun':feet.length>1?'double':'tictac',land:h,far:L+.55};
+ }
+ return null;
+}
 // A jump or a slide on open ground. It ends before whatever comes next: a jump made too early does not go over.
 export function free(p,kind,dx,ds){
  const low=kind==='duck',v=p.v,f=p.floor,hit=scan({...p,far:true},dx,ds,8);if(v<3)return null;
@@ -110,7 +127,7 @@ export function free(p,kind,dx,ds){
 export function hang(p,hit,dx,ds){
  const o=supports.find(o=>inside(p.x+dx*hit.far,p.s+ds*hit.far,o)&&Math.abs(topOf(o,p.x+dx*hit.far)-hit.land)<.1),face=o&&ray(p.x,p.s,dx,ds,o);
  if(!face||face.a<1.2)return null;
- const h=2.6,length=face.a+1.1,duration=1.75;
+ const h=2.6,length=face.a+1.1,duration=1.75+Math.max(0,face.a-4.6)*.24;
  return {type:'climb',name:'catch',target:{...o,h},sag:p.floor-hit.land+h,entry:p.v,exit:2.4,pace:clamp(p.v/pace0,0,1),x:p.x,s:p.s,dx,ds,yaw:p.yaw,from:p.yaw,side:1,tx:p.x+dx*length,ts:p.s+ds*length,length,duration,t:0,land:hit.land,b:{y:hit.land-h,h,s:face.a,type:'climb'}};
 }
 // Longest landing, up to "most", on the same floor with nothing in the way.
@@ -128,6 +145,12 @@ export function choose(p,hit,dx,ds){
   const length=far*t;
   return {...a,target:hit.b,entry:v,exit:far*.97,pace,x:p.x,s:p.s,dx,ds,yaw:p.yaw,from:p.yaw,side:hit.b.id%2?1:-1,down:true,tx:p.x+dx*length,ts:p.s+ds*length,length,duration:t,t:0,land,
    turn:0,rate:0,tuck:0,held:0,judged:true,vrille:!!(airs.findIndex(([x])=>Math.abs(x-p.x)<2)%2),b:{y:f,h:f-land,s:hit.a,type:'air',down:true}};
+ }
+ if(hit.beside){
+  // One step after the other on a wall beside the gap. Too slow for that, the runner only reaches the other edge with the hands.
+  if(v<4.2)return hang(p,hit,dx,ds);
+  const length=hit.far,exit=v*.96,a={type:'across',name:hit.name,figure:hit.name,target:hit.b,entry:v,exit,pace,x:p.x,s:p.s,dx,ds,yaw:p.yaw,from:p.yaw,side:1,tx:p.x+dx*length,ts:p.s+ds*length,length,duration:length/v/.98,t:0,land:hit.land,fall:hit.land-f,b:{y:f,h:0,s:length/2,type:'across'}};
+  a.steps=hit.beside.map(x=>(x-p.x)/length);return Object.assign(a,hops(a));
  }
  if(hit.leap||hit.down){
   const length=hit.far,common={target:hit.b,entry:v,pace,x:p.x,s:p.s,dx,ds,yaw:p.yaw,from:p.yaw,side:hit.b.id%2?1:-1,down:!!hit.down,
@@ -155,7 +178,7 @@ export function choose(p,hit,dx,ds){
  if(hit.block&&!hit.wall)return null;
  const a=plan(p,hit);if(hit.arm)a.name='arm';
  if(a.type==='climb'){
-  a.land=f+hit.b.h;
+  a.land=f+hit.b.h;if(hit.b.h>2.75)a.name=a.figure=hit.b.hold?'dyno':'runup';
   return hit.block||solid(a.tx,a.ts,a.land,.27)?null:a;
  }
  if(hit.block)return null;

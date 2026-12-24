@@ -2,8 +2,8 @@
 // with sizes of obstacles that the other levels do not have. Free to change: no record depends on it.
 import {port} from './port.js';
 export const atelier={
- id:'atelier',name:'L’atelier',version:2,start:5,medals:[['Or',38],['Argent',42],['Bronze',49]],
- build({roof,spring,put}){
+ id:'atelier',name:'L’atelier',version:3,tall:3.7,start:5,medals:[['Or',58],['Argent',64],['Bronze',72]],
+ build({roof,spring,put,side,ledge}){
   // Speed vault, a kong over a tall and wide wall, a dash over a low box, a jump.
   roof(-20,54,5,'gravier');put(5,[[14,'rail'],[24,'wall',.95,1.12],[34.5,'garden',1.25,.68],[45,'bench']]);
   // Gap, cat leap onto a higher edge, climb.
@@ -14,12 +14,18 @@ export const atelier={
   roof(122,146,6.8,'tuile');put(6.8,[[134,'wall']]);spring(146,6.8,8.2);
   // To finish, the second way over a box and over a rail, then down once more.
   roof(155,190,4.4,'gravier');put(4.4,[[172,'garden'],[182,'rail']]);
-  roof(190,226,1.6,'place');
+  roof(190,212,1.6,'place');put(1.6,[[203,'block']]);
+  // Walls: a tic tac up to a higher roof, two in a row, a run along a wall, then up two tall walls, the second with a cornice.
+  side(214.3,216.3,2.6,5);roof(217.6,234,2.5,'tuile');
+  side(236.2,238.2,3.6,6);side(239.7,241.7,4.9,7.4);roof(243.2,258,4.2,'gravier');
+  side(258.4,265.8,4.9,11);roof(265.6,280,4,'tuile');
+  roof(280,300,7.3,'gravier');
+  roof(300,336,11,'belvedere');ledge(300,9.6);
  },
  saltos:[112],
- marks:[[54,5],[92,7.4],[122,9.6],[146,6.8],[203,1.6]],
- flag:[206.5,1.6],
+ marks:[[54,5],[92,7.4],[122,9.6],[146,6.8],[208,1.6],[322,11]],
+ flag:[325.5,11],
  pigeons:[],folk:[],
  mood:port.mood,
- grid:{from:[-22,0,-9],step:.6,cells:[436,24,26]}
+ grid:{from:[-22,0,-9],step:.6,cells:[610,24,30]}
 };

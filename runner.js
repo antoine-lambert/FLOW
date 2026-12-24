@@ -1,7 +1,9 @@
-import {groundSolver,motion,flightLimb,fallSpeed,spring,rise as leap} from './motion.js';
+import {groundSolver,motion,flightLimb,fallSpeed,hop,spring,rise as leap} from './motion.js';
 import {joiner} from './raccord.js';
 import {surface as floorAt} from './city.js';
-import {drawn,figure,high,over as crosses,paced,palm,palmAt,share,shown as sketch,step,turned,upon} from './figures.js';
+import {face} from './niveau.js';
+import {tail} from './arena.js';
+import {drawn,figure,high,lower as firstHold,over as crosses,paced,palm,palmAt,share,shown as sketch,step,turned,upon} from './figures.js';
 import * as T from './three.module.min.js';
 import {cel} from './cel.js';
 import {makeBody} from './body.js';
@@ -71,7 +73,7 @@ export function athlete(scene){
   return mass.sub(root.position);
  }
  // In the air it is this point that flies along the arc, and the hips that turn around it. In a run it stays about here.
- const thrown=['air','speed','leap','jump','precision','flip','sideflip','twist','gainer','soft','dropflip','kong','dash','step','lazy'],ahead=.1,above=.05;
+ const thrown=['air','speed','leap','jump','precision','flip','sideflip','twist','gainer','soft','dropflip','kong','pop','dash','step','lazy'],ahead=.1,above=.05;
  const bump=(u,a,b,c,d)=>ease((u-a)/(b-a))*ease((d-u)/(d-c));
  const cycle=(keys,t)=>{
   const n=keys.length,f=(t%1+1)%1*n,i=f|0,k=f-i;
@@ -82,7 +84,7 @@ export function athlete(scene){
  // separate phases, with a shorter contact window as cadence increases.
  const walkHip=[.19,-.035,-.21,-.31,-.27,.028,.37,.62,.73,.695,.545,.356];
  const walkKnee=[-.38,-.35,-.32,-.3,-.47,-.81,-1.04,-.96,-.73,-.51,-.26,-.21];
- const {plantFoot:solveFoot,clearFoot}=groundSolver(pelvis);
+ const {plantFoot:solveFoot,clearFoot,press}=groundSolver(pelvis);
  const sprintHip=[.445,.164,-.386,-.51,-.24,.26,.88,1.31,1.54,1.48,1.22,.91];
  const sprintKnee=[-.9,-1.13,-1.01,-1.23,-1.96,-2.36,-2.29,-2.02,-1.72,-1.26,-.77,-.77];
  const sprintShoe=[0,-.76,-1.19,-1.42,-1.44,-1.26,-.81,-.55,-.31,-.18,.05,.11];
@@ -109,7 +111,7 @@ export function athlete(scene){
   [1.52,.95,.46,.05,.4, 1.75,-1.95,.2,-1.15, .95,.35,.2,.2],
   [1.78,.6,.72,-.12,.3, 1.35,-1.3,-.35,-.75, .3,.7,.2,.1],
   [2,.3,.88,-.1,.2, .8,-.8,-.3,-.5, 0,.9,.15,0]];
- const reached=new T.Vector3(),drawing=blank(),brace=blank(),solid=['wall','rail','bench','garden'];let past=null,clock=0,shock=null;
+ const reached=new T.Vector3(),drawing=blank(),brace=blank(),solid=['block','wall','rail','bench','garden'];let past=null,clock=0,shock=null;
  const to=(o,x,k,z=0)=>o.quaternion.slerp(flail.setFromEuler(flat.set(x,0,z)),k);
  function fallen(d){
   const k=(d.k??(d.back||d.deep?1:ease(d.t/.13)))*(1-ease((d.t-d.end+.24)/.24)),up=clamp((d.t-d.stop)/(d.end-d.stop));let hips;
@@ -147,7 +149,7 @@ export function athlete(scene){
   let y=base+mix(.983+.003*breath,runningHeight,run)-compression-sinking-(p.crouch||0)-(p.sink||0);
   const lean0=-.096-.42*(p.slope||0)-.057*run-.157*sprint-compression*1.94-Math.max(0,sinking)*1.1-.068*(p.push||0);
   let lean=lean0,spin=0,tilt=0,twist=0,gaze=-lean*.70+.036,w=0,grip=0,handY=0,handS=0;
-  let tuck=0,roll=0,pull=0,arc=0;
+  let tuck=0,roll=0,pull=0,arc=0,aside=0;
   if(A){
    arc=spring(u);w=bump(u,0,.22,.71,1);
    const rise=b.y+.907;
@@ -158,7 +160,7 @@ export function athlete(scene){
      y=mix(y,rise,w)+leap(A)*arc;
      lean=mix(lean,-.13-.27*ease((u-.56)/.38),w);twist=.26*dir*w;break;
     case 'climb':
-     pull=ease((u-.32)/.39);
+     pull=ease((tail(A,u)-.32)/.39);
      y=mix(y,rise,w)+b.h*(.356*ease(u/.32)+.64*ease((u-.255)/.53)+.004*ease(u))+(A.sag?A.sag*(1-Math.min(1,u/.36)**2):0);
      lean=mix(lean,-.225-.83*bump(u,.37,.57,.67,.91),w);
      gaze+=.55*w;grip=bump(u,.11,.29,.585,.76);handY=b.y+b.h;handS=b.s-.10;
@@ -173,7 +175,7 @@ export function athlete(scene){
     case 'slide':
      y=mix(y,b.y+(.18),bump(u,.01,.305,.684,.97));break;
    }
-   ({y,lean,gaze,tilt,twist,spin,grip,tuck,w,handS,roll}=motion(A,u,neutral,{y,lean,gaze,tilt,twist,spin,grip,tuck,w,roll,handS}));
+   ({y,lean,gaze,tilt,twist,spin,grip,tuck,w,handS,roll,aside=0}=motion(A,u,neutral,{y,lean,gaze,tilt,twist,spin,grip,tuck,w,roll,handS}));
    if(trip>=0){
     // Up and over the edge, belly on the obstacle, whatever its height.
     const top=b.y+A.target.h;y=mix(neutral,top+.2,bump(trip,0,.3,.52,.92));
@@ -193,9 +195,9 @@ export function athlete(scene){
   else if(past&&p.fall&&(when0=1+since/past.duration)<1.4){fig=sketch(past);drive=-past.driving}
   else {past=null;const n=p.launch,[name,time]=upon(n?.sure&&n.kind,p.bold,{turn:n?.turn,rough:p.rough,fast:p.boost>0||v>8});if(name&&v>=4.2){when0=-n.left/v/time;fig=name;drive=Math.round((n.phase-.61)/PI)%2?-1:1}}
   if(A&&fig&&trip<0){
-   when0=paced(fig,u,b.s/A.length);const on=turned(fig,when0);if(on){tilt=on[0]*drive;twist=on[1]*drive}
+   when0=paced(fig,u,b.s/A.length,A.steps);const on=turned(fig,when0);if(on){tilt=on[0]*drive;twist=on[1]*drive}
    // A figure drawn to the end hands over to the run itself.
-   if(!['drop','dive','climb','arm'].includes(fig))w=0;
+   if(!['drop','dive','climb','arm','runup','dyno'].includes(fig))w=0;
   }
   const shows=fig?share(when0,fig):{top:0,hips:0,legs:0};if(fig)figure(fig,when0,drive,drawing,A?.target?.id??0);
   const freedom=(1-w);
@@ -213,7 +215,7 @@ export function athlete(scene){
    legs=shown*(1-(.45*fast+.6*(1-run)));
   }
   const stride=run*freedom,rest=(1-run)*freedom;
-  root.position.set(x,y,-s);root.rotation.y=-p.yaw;
+  root.position.set(x,y,-s-aside);root.rotation.y=-p.yaw;
   body.rotation.set(spin,twist,tilt-p.turn*.3*freedom-.025*stride*Math.cos(phase),'YZX');
   pelvis.rotation.set(.019*rest,-(.087+.064*sprint)*wave*stride+.083*rest,.06*stride*Math.cos(phase+.24)-.048*rest);
   toward(pelvis,mime,0,shown);
@@ -293,7 +295,7 @@ export function athlete(scene){
    if(type==='drop'&&k===A.recover.side&&u>.828){
     solveFoot(l,p,.012,1,1,bump(u,.828,.878,.941,.986),A.recover);
    }
-   if(type==='climb'&&k===A.recover.side)solveFoot(l,p,.012,1,1,bump(u,.64,.73,.87,.95),A.recover);
+   if(type==='climb'&&k===A.recover.side)solveFoot(l,p,.012,1,1,bump(tail(A,u),.64,.73,.87,.95),A.recover);
    arm.rotation.set(upper,k*(.06+.115*r)*stride,k*spread);elbow.rotation.set(lower,k*.19*stride,0);hand.rotation.set(-.12-.07*r*stride,0,0);
    if(shown){
     toward(arm,mime,J+3,shown);toward(elbow,mime,J+4,shown);toward(hand,mime,J+5,shown);
@@ -316,12 +318,13 @@ export function athlete(scene){
    // Hands come down onto the obstacle from above.
    const hold=A&&fig?palm(fig,when0,k===drive):grip;
    if(hold){
-    const held=crosses(fig)||trip>=0,[along,lateral]=held?palmAt(fig,when0,k,drive):[handS-b.s,k*.255];if(held)handY=b.y+A.target.h;
+    const held=crosses(fig)||trip>=0,[along,lateral]=held?palmAt(fig,when0,k,drive):[handS-b.s,k*.255];if(held)handY=b.y+A.target.h;const low=firstHold(fig,when0);
     const o=A.target,far=b.s+along,tx=A.x+A.dx*far+lateral*A.ds,ts=A.s+A.ds*far-lateral*A.dx;
+    if(low){l.on=[A.x+A.dx*(b.s-.1),b.y+A.target.hold+.3*(1-hold),ts];plant(l,...l.on,hold,true);l.grip=hold;continue}
     plant(l,Math.max(o.x-o.w*.5+.032,Math.min(o.x+o.w*.5-.032,tx)),handY+(.3*(1-hold)),Math.max(o.s-o.d*.5+.032,Math.min(o.s+o.d*.5-.032,ts)),hold,high(fig));l.grip=hold;l.on=[Math.max(o.x-o.w*.5+.032,Math.min(o.x+o.w*.5-.032,tx)),handY+(.3*(1-hold)),Math.max(o.s-o.d*.5+.032,Math.min(o.s+o.d*.5-.032,ts))];
    }
   }
-  const ledge=(type==='climb'&&u>.5||A?.down&&u<.3);
+  const ledge=(type==='climb'&&tail(A,u)>.5||A?.down&&u<.3);
   if((!A||u<.15||u>.87||ledge||type==='slide'||type==='drop'&&u>.44)){
    root.updateMatrixWorld(true);
    for(const l of limbs){
@@ -425,8 +428,13 @@ export function athlete(scene){
     const at=step(fig,when0,l.side===drive);if(!at?.[0])continue;
     const [k,along,up]=at,front=up<0&&type!=='climb'?-A.target.w/2:0,low=support(l.foot,0,-.116,-.12);
     // Only as far as the leg reaches.
-    const goal=A.x+A.dx*(A.b.s+front+along),height=A.b.y+A.target.h+up;l.thigh.getWorldPosition(reached);const near=k*ease((1.02-Math.hypot(goal-reached.x,height-reached.y))/.22);
+    const goal=A.x+A.dx*(A.b.s+front+along),height=A.b.y+(up>.5?0:A.target.h)+up;l.thigh.getWorldPosition(reached);const near=k*ease((1.02-Math.hypot(goal-reached.x,height-reached.y))/.22);
     if(near>.001)clearFoot(l,near*(height-low),near*(goal-sample.x));
+   }
+   // Each step on a wall beside the run: the foot stays on one point of it while the body goes by.
+   if(A?.feet)for(const [v,n] of A.feet)for(const l of limbs){
+    if((n%2?-1:1)!==l.side)continue;const s=(u-v)*A.duration,k=ease((s+.13)/.06)*ease((.12-s)/.05);if(k<.01)continue;
+    press(l,A.x+A.dx*(v*A.length+.02),A.b.y+.36+hop(A,v*A.duration),-A.s-face+.004,A.dx,-A.ds,k,.7*ease((s-.01)/.09));
    }
    for(const l of limbs){
     const k=heavy*palm('land',since*2,l.side>0);if(k<.02){l.brace=null;continue}

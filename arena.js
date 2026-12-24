@@ -1,5 +1,5 @@
 // Plan coordinates use x for east and s for north. The renderer uses z = -s.
-import {objects} from './niveau.js';
+import {objects,level} from './niveau.js';
 export {objects};
 export const limit=1e4;
 // Speed of a plain run on the flat, in metres a second.
@@ -16,13 +16,15 @@ export function ray(x,s,dx,ds,b,pad=0){
  return {a,end,axis:tx>tz?'x':'s',b};
 }
 // A move never brakes the run: how long it lasts, and the share of it spent before the obstacle.
-export const beat={kong:[.72,.39],speed:[.67,.375],jump:[.63,.46],dash:[.66,.47],slide:[.76,.5],flip:[.77,.5],sideflip:[.77],gainer:[.75],twist:[.79]};
+export const beat={kong:[.72,.39],speed:[.67,.375],jump:[.63,.46],dash:[.66,.47],slide:[.76,.5],flip:[.77,.5],sideflip:[.77],gainer:[.75],twist:[.79],pop:[1.05,.37]};
+// Walls higher than a climb: run up, or reached from a first hold. Only in the levels made for them.
+export const tallest=level.tall??2.75;
 export const climbReach=v=>clamp(.267*v+.1,1.5,2.5);
 const paced=(v,time)=>time*(1+.34*(1-clamp(v/top,0,1)));
 // Distance from which a move starts.
 export function reachOf(b,p){
  if(p.v>=4.2&&b.kind!=='tower'){const [time,part]=beat[pickType(b,p.v)]??[];if(part)return clamp(part*p.v*paced(p.v,time)-b.w/2,.9,3.3)}
- const trigger=({pool:1.45,wall:1.59,bench:1.27,garden:1.48,gate:2.12,tower:1.84,rail:1.72})[b.kind];
+ const trigger=({pool:1.45,wall:1.59,bench:1.27,garden:1.48,gate:2.12,tower:1.84,rail:1.72,block:1.9})[b.kind];
  // Long vaults leave earlier, so that the hips are high enough over the edge.
  const early={kong:.3,speed:.15}[pickType(b,p.v)]??0;
  return trigger+early;
@@ -34,6 +36,7 @@ const pickType=(b,speed)=>{
  case 'garden':return speed<4.2?'step':'dash';
  case 'tower':return 'climb';
  case 'gate':return 'slide';
+ case 'block':return 'pop';
  case 'bench':return speed<4.2?'step':'jump';
  case 'pool':return speed<5.4?'precision':'flip';
  }
@@ -53,11 +56,11 @@ export function plan(p,hit){
   tx=b.x+clamp(ix-b.x+dx*on,-b.w/2+.92,b.w/2-.92);
   ts=b.s+clamp(is-b.s+ds*on,-b.d/2+.92,b.d/2-.92);
   // Swinging up to a deck: nothing under the feet to walk on, a single pull.
-  duration=hit.quick?.68:.95;
+  duration=hit.quick?.68:b.hold?2:b.h>2.75?1.55:.95;
  }else{
   const side=cross?Math.sign(ds||1):Math.sign(dx||1);
   const width=cross?b.d:b.w;
-  const tail=({pool:1.45,gate:2.06,bench:1.38,garden:1.52,wall:1.72,rail:1.73})[b.kind]+({kong:.5,speed:.4,jump:.45,lazy:.2}[type]??0);
+  const tail=({pool:1.45,gate:2.06,bench:1.38,garden:1.52,wall:1.72,rail:1.73,block:2.2})[b.kind]+({kong:.5,speed:.4,jump:.45,lazy:.2}[type]??0);
   // For a grazing approach, carry the runner over the narrow side instead of along a rail.
   const target=(cross?b.s:b.x)+side*(width/2+tail);
   const delta=Math.abs(target-(cross?S:X));
@@ -71,7 +74,7 @@ export function plan(p,hit){
     if(cross)ts=b.s+side*(width/2+.65);else tx=b.x+side*(width/2+.65);
    }
   }
-  duration=({pool:.8,gate:.70,bench:.46,garden:.57,wall:.55,rail:.5})[b.kind];
+  duration=({pool:.8,gate:.70,bench:.46,garden:.57,wall:.55,rail:.5,block:1})[b.kind];
   duration={kong:.64,speed:.58,jump:.54,lazy:.6}[type]??duration;
  }
  // Never land inside a neighbour: bring the landing back toward the straight line.
@@ -90,23 +93,26 @@ export function plan(p,hit){
  // Somersaults keep the speed of the run instead of hanging in the air.
  if(['flip','sideflip','twist','gainer'].includes(type))duration=clamp(length/entry,b.h>.9?.74:b.h>.4?.7:.64,.78);
  if(beat[type]&&p.v>=4.2)duration=length/entry/.9925;
- return {type,target:b,entry,exit:Math.max(1.7,entry*(type==='climb'?hit.quick?.97:.88:.985)),pace,
+ return {type,target:b,entry,exit:Math.max(1.7,entry*(type==='climb'?hit.quick?.97:b.h>2.75?.78:.88:type==='pop'?.94:.985)),pace,
   b:{y:p.floor,h:b.h,s:point,type},x:X,s:S,dx:ax,ds:az,yaw:Math.atan2(ax,az),from:p.yaw,
   side:(cross?dx:-ds)>.01?-1:1,tx,ts,length,duration,t:0};
 }
 // Cubic from a to b over a span h, with imposed end speeds.
 const glide=(a,b,v,w,h,x)=>a+(b-a)*x*x*(3-2*x)+h*x*(1-x)*((1-x)*v-x*w);
+// The end of a tall climb is that of a plain one: its share of the time, seen from the plain one.
+export const tail=(a,u)=>a.figure?u<.575?u*.522:.3+(u-.575)*1.647:u;
 export function advance(p,dt){
  const a=p.action,b=a.b;a.t+=dt;
  const u=Math.min(1,a.t/a.duration),k=u*u*(3-2*u);
  let dist=a.length*u;
  if(a.type==='climb'){
+  const near=a.figure?.2:.36,out=a.figure?.769:.62;
   const hold=Math.max(.02,b.s-.59),reach=Math.max(.03,b.s-(.3)),drift=1.25*a.duration;
-  if(u<.36)dist=glide(0,hold,Math.min(a.entry*a.duration,8*hold),drift,.36,u/.36);
+  if(u<near)dist=glide(0,hold,Math.min(a.entry*a.duration,(a.figure?14:8)*hold),drift,near,u/near);
   else {
    // Hang, step over the edge, then leave at the planned exit speed.
    const over=2*a.duration;
-   dist=u<.62?glide(hold,reach,drift,over,.26,(u-.36)/.26):glide(reach,a.length,over,a.exit*a.duration,.38,(u-.62)/.38);
+   dist=u<out?glide(hold,reach,drift,over,out-near,(u-near)/(out-near)):glide(reach,a.length,over,a.exit*a.duration,1-out,(u-out)/(1-out));
   }
  }else{
   const cap=a.length*(a.type==='drop'?2:1.8),v0=Math.min(cap,a.entry*a.duration),v1=Math.min(cap,a.exit*a.duration);

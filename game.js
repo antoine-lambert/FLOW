@@ -177,6 +177,8 @@ function step(dt,frame){
  if(grade==='parfait'||grade==='bien'){const top=grade==='parfait';punch=Math.max(punch,(top?1:.5)*calm);effects.burst(p.x,p.floor+.9,-p.s,top?1:.45)}
  if(grade){praise(grade);if(grade==='parfait'||grade==='bien')learn(lastMove)}
  if(trip){dip=Math.max(dip,(trip>1?1.7:.9)*calm);trip>1?audio.crash(under()):audio.trip();buzz(trip>1?[90,40,60]:40);if(trip>1&&life)for(let i=0;i<4;i++)life.puff(p.x+i*.5,p.floor,p.s,1,1.5,0)}
+ // Each step on a wall: dust, and a tap in the hand.
+ if(p.action?.steps)for(const u of p.action.steps){const at=u*p.action.duration;if(p.action.t>=at&&p.action.t-dt<at){buzz(12);life&&life.puff(p.x,hips-.75,p.s+.75,.55,1.5,-1)}}
  if(p.down&&p.down.t<p.down.stop&&life&&Math.floor(p.down.t*14)!==Math.floor((p.down.t-dt)*14))life.puff(p.x,p.floor,p.s,.6,1,0);
  if(gate&&!over){audio.gate(gate);const d=best&&game.race.t-best.splits[gate-1];$('split').textContent=gate+' / '+gates.length+(best?'  '+(d<-.005?'−':'+')+Math.abs(d).toFixed(2).replace('.',','):'');$('split').style.color=best?d<.005?'#8df0a8':'#ff9d85':'#ffbe80'}
  if(over){const ended=game;setTimeout(()=>{if(game===ended)finish()},650)}
@@ -199,7 +201,7 @@ function board(){
  spot.set(next.x,next.floor+1.85,0).project(camera);
  o.style.transform='translate(-50%,-100%) translate('+clamp((spot.x+1)/2*innerWidth,half,innerWidth-half).toFixed(1)+'px,'+((1-spot.y)/2*innerHeight).toFixed(1)+'px)';
 }
-let camX=-99,zoom=1,lead0=0,tall=0,hips=0,joy=0,finger=0,fire=0,punch=0,dip=0,rush=0;const sink={x:0,v:0},calm=matchMedia('(prefers-reduced-motion:reduce)').matches?.3:1;const thickness=scene.fog?.density;
+let camX=-99,zoom=1,lead0=0,tall=0,facing=0,hips=0,joy=0,finger=0,fire=0,punch=0,dip=0,rush=0;const sink={x:0,v:0},calm=matchMedia('(prefers-reduced-motion:reduce)').matches?.3:1;const thickness=scene.fog?.density;
 // From the south: the runner on the left third, what comes next on the right.
 function sideView(dt,targetY){
  const a=camera.aspect,wide=clamp((a-.55)/1.15),air=p.action&&aloft(p)?.42:p.action&&['leap','drop','dropflip'].includes(p.action.type)?.07:0;
@@ -213,9 +215,11 @@ function sideView(dt,targetY){
  // The camera has weight too: the runner pulls ahead in a surge and falls back in a stumble, then it catches up; height goes through two easings.
  lead0=lerp(lead0,p.v,exp(1.5,dt));tall=jump?targetY:lerp(tall,targetY,exp(6,dt));
  camX=jump?p.x:lerp(camX,p.x+lead0*.24,exp(4.2,dt));camY=jump?targetY:lerp(camY,tall,exp(6,dt));
- const x=camX+W*.27,y=camY+1.55+(1-wide)*1.2-sink.x;
+ // Up a tall wall, it swings round to show the face of the wall: the corner of the house would hide the runner.
+ const up=k=>k==='runup'||k==='dyno';facing=jump?0:lerp(facing,up(p.action?.figure)&&p.action.t<p.action.duration*.8||!p.action&&up(next?.now)&&next.eta<.8?1:0,exp(3.2,dt));
+ const x=camX+W*(.27-.1*facing),y=camY+1.55+(1-wide)*1.2-sink.x;
  if(scene.fog)scene.fog.density=thickness*Math.min(1,15/D);
- camera.fov=view;camera.updateProjectionMatrix();camera.position.set(x-D*(.15+.05*fire),y+D*(.15-.06*fire),D);camera.lookAt(x,y,0);
+ camera.fov=view;camera.updateProjectionMatrix();camera.position.set(x-D*(.15+.05*fire+.24*facing),y+D*(.15-.06*fire),D);camera.lookAt(x,y,0);
 }
 function draw(dt){
  const y=hips=pose(p,t);
@@ -227,7 +231,7 @@ function draw(dt){
   const b=p.action.b,k=clamp(p.action.t/p.action.duration);
   if(b.type==='climb')targetY=p.action.sag?p.action.land:b.y+b.h*ease(k*1.25);
   else if(b.down)targetY=b.y-b.h*ease((k-.13)*1.28);
-  else targetY=b.y+Math.max(0,y-.95-b.y)*.4+(p.action.type==='leap'?p.action.fall*ease(k)*.8:0);
+  else targetY=b.y+Math.max(0,y-.95-b.y)*.4+(['leap','across'].includes(p.action.type)?p.action.fall*ease(k)*.8:0);
  }
  sideView(dt,targetY);
  audio.update(dt,p,{flow:game.flow,hunt:p.started&&!paused?clamp((9-(p.x-game.hunter))/7.5,.12):0});

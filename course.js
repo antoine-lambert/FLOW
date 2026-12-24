@@ -55,7 +55,7 @@ export function start(race){
 }
 // The next move on the runner's line, and the time left before it starts.
 // In the line it is known earlier, even during a move, with the names of the figures on offer.
-const plain={wall:'kong',rail:'speed',bench:'jump',garden:'dash',pool:'flip',gate:'slide',tower:'climb'},risky={wall:'flip',rail:'sideflip',bench:'gainer',garden:'twist',pool:'twist'};
+const plain={block:'pop',wall:'kong',rail:'speed',bench:'jump',garden:'dash',pool:'flip',gate:'slide',tower:'climb'},risky={wall:'flip',rail:'sideflip',bench:'gainer',garden:'twist',pool:'twist'};
 export function ahead(p,offers=true){
  const a=p.action,q=a?{...p,action:null,x:a.tx,s:a.ts,yaw:a.yaw,v:a.exit,floor:a.land??p.floor,up:false,low:false,bold:false}:p.down?{...p,v:6}:p,wait=a?a.duration-a.t:p.down?p.down.end-p.down.t+.3:0;
  if(q.v<2)return null;
@@ -66,7 +66,7 @@ export function ahead(p,offers=true){
  if(!hit||hit.block)return null;
  if(hit.air)return told(hit,{air:true,ask:'hold',now:'air'});
  const kind=hit.b.kind,low=kind==='gate'&&!hit.leap&&!hit.down,bold=daring(q,hit)&&!low&&!(!hit.leap&&!hit.down&&roofed(hit.b.x,q.s,hit.floor));
- return told(hit,{bold,ask:low||hit.down?'low':'up',leap:!!hit.leap,now:hit.leap?'leap':hit.down?'down':plain[kind],
+ return told(hit,{bold,ask:low||hit.down?'low':'up',leap:!!hit.leap,now:hit.beside?hit.name:hit.leap?'leap':hit.down?'down':kind==='tower'&&hit.b.h>2.75?hit.b.hold?'dyno':'runup':plain[kind],
   alt:bold?hit.leap?'leapflip':hit.down?hit.b.id%2?'droptwist':'dropflip':risky[kind]:null,under:!!hit.leap&&!!scan({...q,far:true,low:true},dx,ds,15)?.down});
 }
 // The press may reach the rules a little after the finger: age is that delay.
@@ -104,11 +104,11 @@ function serve(g,dt,out){
 }
 // A mistake on the line shows: over something low the runner stumbles; over a wall, a gap, a drop or under a gate, or
 // when still shaken by the last mistake, there is a real fall. A missed climb is a struggle up the wall.
-const steep=['kong','flip','leap','drop','dropflip','slide'];
+const steep=['kong','pop','runup','dyno','flip','leap','drop','dropflip','slide'];
 function blunder(g){
  const a=g.p.action,fall=a.name!=='catch'&&(steep.includes(a.type)||g.sore>0);
  a.botch=g.fault=fall?2:1;a.since=a.t;g.sore=3;g.combo=0;g.flow*=fall?.15:.5;g.p.boost=0;g.fire=false;
- if(a.type==='climb'&&a.name!=='catch'){a.t*=1.8;a.duration*=1.8}
+ if(a.type==='climb'&&a.name!=='catch'){const k=a.figure?1.35:1.8;a.t*=k;a.duration*=k}
 }
 function tumble(g,type){
  const p=g.p,back=type==='slide',hit=scan(p,Math.sin(p.yaw),Math.cos(p.yaw),9),room=hit?Math.max(.9,hit.a-1.5):9,far=Math.min(3.3,p.v*.4,room),stop=Math.max(.32,2*far/p.v);
@@ -155,7 +155,7 @@ export function tick(g,dt,drive,dir,pressed){
  const r=g.race;
  if(g.hunter!==null&&r&&!r.done){
   // It circles above a runner in trouble instead of rushing in: one mistake hurts, a series is fatal.
-  if(p.x>5)g.hunter+=chase*(p.down?.45:p.action?.name==='catch'?.4:p.stagger?.7:1)*dt;g.hunter=Math.max(g.hunter,p.x-lead);if(p.x-g.hunter<1.3&&!r.caught)r.caught=out.caught=true;
+  if(p.x>5)g.hunter+=chase*(p.down?.45:['catch','runup','dyno'].includes(p.action?.name)?.4:p.stagger?.7:1)*dt;g.hunter=Math.max(g.hunter,p.x-lead);if(p.x-g.hunter<1.3&&!r.caught)r.caught=out.caught=true;
  }
  if(r&&!r.done){
   r.t+=dt;
