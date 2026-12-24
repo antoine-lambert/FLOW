@@ -29,7 +29,7 @@ export const objects=[
  ...blocks.map(([a,b,c,d,y,top,look,foot])=>({x:(along(a)+along(b))/2,s:(c+d)/2,w:along(b)-along(a),d:d-c,y,h:top-y,kind:'tower',look,foot})),
  ...props.map(([x,kind,y,w,h])=>({x:along(x),s:0,w,d:size[kind][1],y,kind,h,look:kind})),
  ...posts.map(([x,s,y,look])=>({x:along(x),s,w:bulk[look][0],d:bulk[look][1],y,h:bulk[look][2],kind:'post',look}))
-].map((o,id)=>({id,...o}));
+].map((o,id,all)=>({id,turn:all.slice(0,id).filter(q=>q.kind===o.kind).length,...o}));
 export const airs=springs.map(([x,lift])=>[along(x),lift]);
 export const saltos=level.saltos.map(along);
 // Times are taken here; the last one is the finish.

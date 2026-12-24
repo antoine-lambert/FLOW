@@ -38,7 +38,7 @@ function whirl(a,dt,hold,out){
 export const unwind=a=>{const part=a.turn%round0;return part<.8?0:(round0-part)/slow};
 function touch(g,a,out){
  const p=g.p,part=a.turn%round0,off=Math.min(part,round0-part),n=Math.round(a.turn/round0),rolled=a.dive!==undefined;
- g.order=null;out.air={turns:n,rolled,off};
+ g.order=null;out.air={turns:n,rolled,off};p.mark=off<.25?1:off>.6?-1:0;
  if(off>1.3||off>.6&&!rolled){
   const fall=off>1.3;g.fault=fall?2:1;g.sore=3;g.combo=0;g.flow*=fall?.15:.5;p.boost=0;g.fire=false;out.grade='rate';out.air.turns=0;return;
  }
@@ -87,14 +87,14 @@ function command(g,kind,age){
 }
 function serve(g,dt,out){
  const p=g.p,o=g.order;
- if(!o||!o.set)p.go=p.bold=p.up=p.low=false;
+ if(!o||!o.set)p.go=p.bold=p.up=p.low=p.rough=false;
  if(!o)return;
  if(p.action||p.down||o.set){if((o.left-=dt)<0)g.order=null;return}
  const low=o.kind===press.low,next=ahead(p,!low);
  // The springboard does the jumping.
  if(next?.air&&next.left<p.v*.65+1){g.order=null;return}
  if(next&&(low?next.ask==='low'||next.under:next.now!=='slide')&&next.eta<=early&&next.eta>=-late){
-  o.set=p.go=true;o.left=early+.25;o.grade=Math.abs(next.eta)<=exact?'parfait':'bien';out.order=true;
+  o.set=p.go=true;o.left=early+.25;o.grade=Math.abs(next.eta)<=exact?'parfait':'bien';out.order=true;p.rough=next.eta>.14||next.eta<-exact;
   p.low=low&&(next.under||next.now==='down');p.up=!low&&!!next.up;p.bold=next.bold&&next.fancy&&!next.up&&!p.low;return;
  }
  g.order=null;
@@ -116,11 +116,15 @@ function tumble(g,type){
 }
 function settle(g,grade,type){
  g.p.action.judged=true;g.moves++;
+ // How well it was timed, for the body: 1 perfect, 0 good, -1 only just.
+ g.p.action.mark=grade==='parfait'?1:g.p.rough?-1:0;
+ // A climb is a matter of strength: well timed, the jump does half of it.
+ if(type==='climb'||g.p.action.type==='climb')g.p.action.duration*=[1,1.16,.93][g.p.action.mark?g.p.action.mark>0?2:1:0];
  const bold=g.p.bold||g.p.up;g.p.bold=g.p.up=g.p.low=false;if(bold&&(grade==='parfait'||grade==='bien'))g.bolds++;
  const again=g.recent.includes(type);g.recent=[type,...g.recent].slice(0,3);
  if(grade==='parfait'||grade==='bien'){
   const top=grade==='parfait';g.combo++;g.most=Math.max(g.most,g.combo);if(top)g.exact++;
-  g.p.action.top=top;g.flow=Math.min(1,g.flow+(top?.24:.12)*(again?.8:1));g.kick=top?1:.4
+  g.p.action.top=top;g.flow=Math.min(1,g.flow+(top?.24:g.p.rough?.05:.12)*(again?.8:1));g.kick=top?1:g.p.rough?0:.4
  }else blunder(g);
 }
 export function tick(g,dt,drive,dir,pressed){

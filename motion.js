@@ -1,7 +1,7 @@
 // FLOW — locomotion and contact planning. Distances in metres, angles in radians.
 import * as T from './three.module.min.js';
 import {surface} from './city.js';
-import {arc,over,tall} from './figures.js';
+import {arc,lands,over,paced,pick,shown,tall} from './figures.js';
 const pi=Math.PI, turn=pi*2, sat=x=>Math.max(0,Math.min(x,1));
 const mix=(a,b,t)=>a+(b-a)*t, smooth=x=>sat(x)**2*(3-2*sat(x));
 const pulse=(u,a,b,c,d)=>smooth((u-a)/(b-a))*smooth((d-u)/(d-c));
@@ -18,9 +18,9 @@ export function footfall(p,hit,ds,sure){
   p.launch={id:hit.b.id,phase:Math.round((forecast-.61)/pi)*pi+.61};
  }
  // What is coming and how far: once the move is certain, the body gets ready for it.
- if(p.launch){p.launch.sure=sure;p.launch.left=left;p.launch.kind=hit.leap?'leap':hit.arm?'arm':hit.air||hit.down?'':hit.b.kind}
+ if(p.launch){p.launch.sure=sure;p.launch.left=left;p.launch.kind=hit.leap?'leap':hit.arm?'arm':hit.air||hit.down?'':hit.b.kind;p.launch.turn=hit.b.turn}
  // A heavy landing holds the foot down longer before the cadence returns.
- const natural=turn*ds/p.stride*(p.fall?1-.35*Math.exp(-((p.since/.12)**4)):1);
+ const natural=turn*ds/p.stride*(p.fall?1-.35*Math.exp(-((p.since/.12)**4))+(p.mark<0?.24*smooth((p.since-.15)/.08)*(1-smooth((p.since-.5)/.2)):0):1); // and one more step after a poor one
  const adjusted=p.launch&&(sure||left>0)?(p.launch.phase-p.phase)*ds/Math.max(ds,.001,left):natural;
  p.phase+=Math.max(natural*.71,Math.min(natural*1.29,adjusted));
  // Capture the ankle's ground reference once, retaining it during turns.
@@ -39,9 +39,10 @@ export function takeOff(p,a){
  const support=Math.round((p.phase-.61)/pi);
  a.driving=support%2===0?-1:1;
  // The free leg leads the figure: the foot on the ground is the one that pushes.
- if(['speed','jump','leap','air','flip','sideflip','twist','gainer','soft','dropflip'].includes(a.type))a.side=a.driving;
+ if(!['slide','climb','drop'].includes(a.type))a.side=a.driving;
+ a.show=pick(a.type,a.name==='roll'?{}:{turn:a.target?.turn,rough:p.rough,fast:p.boost>0||p.v>8});
  // Foot that reaches forward on the way out. Flip parity for the second step.
- const lead=a.type==='kong'?-a.driving:['speed','step','jump','leap','lazy'].includes(a.type)?a.side:a.driving;
+ const lead=lands(shown(a))==='d'?-a.driving:a.driving;
  let touchdown=Math.round((p.phase+turn*a.length/p.stride+.365)/pi);
  if((touchdown%2===0?1:-1)!==lead)touchdown++;
  a.phase1=touchdown*pi-(rise(a)?.5:.365);
@@ -123,27 +124,24 @@ export const rollExit=.2;
 // Share of the drop spent falling, before the shoulder roll.
 const tumble=.54;
 const turnOver=[[0,0],[.1,.05],[.25,.2],[.45,.43],[.65,.66],[.82,.87],[.94,.98],[1,1]];
+// Head first, the body has already tipped over when its hands meet the ground.
+const plunge=[[0,0],[.15,.12],[.35,.5],[.54,1.05],[.6,1.3],[.72,2]];
 // Standing jumps used to leave the ground at full speed within one tick.
 export const spring=u=>4*u*(1-u)-(u<.28?4*u*(1-u/.28)**2:0);
 // Quick turn while tucked, already open when the ground comes back.
 const snap=[[0,0],[.1,.03],[.24,.15],[.4,.41],[.58,.75],[.73,.93],[.87,.99],[1,1]];
 export function motion(a,u,neutral,pose){
- const {type,b,side:k}=a;
+ const {type,b,side:k}=a,fig=shown(a);
  const at=b.y+.926, air=pulse(u,0,.25,.69,1);
  let {y,lean,gaze,tilt,twist,spin,grip,tuck,w,roll,handS}=pose;
  // Freeze the running bob at its launch and landing values: only the arc moves the hips.
  const bob=ph=>.049*Math.cos(2*ph-.08);
- const ballistic=()=>mix(neutral+bob(airborne(a,u))-bob(u<.5?a.phase0:a.phase1),at,air)+(over(type)?arc(type,u)+(a.target.h-tall(type))*pulse(u,0,.3,.55,1):rise(a)*vaultArc(u));
+ const ballistic=()=>mix(neutral+bob(airborne(a,u))-bob(u<.5?a.phase0:a.phase1),at,air)+(over(fig)?arc(fig,paced(fig,u,a.b.s/a.length))+(a.target.h-tall(fig))*pulse(u,0,.3,.55,1):rise(a)*vaultArc(u));
 
  if(rise(a))y=ballistic();
  // A landing higher or lower than the launch.
  if(a.fall)y+=a.fall*(u<.12?u*u/.2256:(u-.06)/.94);
- if(type==='speed'){
-  tilt=k*1.16*pulse(u,.06,.37,.45,.832);
-  lean=mix(lean,-.84,air);
-  twist=-k*.24*air;
-  grip=pulse(u,.16,.32,.412,.544);
- }else if(type==='jump'||type==='leap'||type==='precision'){
+ if(type==='jump'||type==='leap'||type==='precision'){
   lean+=air*(-.126+.21*Math.sin(u*pi));
   twist=(type!=='precision'?-.35*k*Math.cos(pi*u):.07*k)*air;
  }else if(type==='air'){
@@ -173,7 +171,7 @@ export function motion(a,u,neutral,pose){
   roll=sat((u-tumble)/(1-tumble));tuck=pulse(roll,0,.175,.633,.96);
   const path=roll?b.y-b.h+track(rollPath,roll):b.y+.87+hop*fall-(b.h-.06+hop)*fall*fall;
   y=mix(neutral-(roll?b.h+rollExit:0),path,smooth(u/.12)*(1-smooth((roll-.74)/.26)));
-  spin=-turn*track(turnOver,roll);
+  spin=-turn*track(turnOver,roll);if(fig==='dive')spin=mix(-track(plunge,u),spin,smooth(roll/.36));
   tilt=k*(.28*tuck+.59*pulse(roll,.11,.286,.404,.58));
   twist=k*.29*pulse(roll,.09,.296,.48,.72);
   w=pulse(u,0,.23,.862,1);
@@ -182,6 +180,8 @@ export function motion(a,u,neutral,pose){
  }else if(type==='climb'){
   grip=pulse(u,.125,.301,.51,.68);
   lean-=.13*pulse(u,.39,.54,.67,.83);
+  // The arms take the weight: the hips swing below them before the pull.
+  y-=.07*pulse(u,.21,.33,.37,.54);
   // Stay low over the ledge, then stand up through the stepping leg.
   y-=.3*pulse(u,.59,.76,.81,1);
  }
@@ -193,29 +193,11 @@ export function flightLimb(a,u,lead,tuck,values){
  let {h,n,b0,d,f,o,shoe}=values;
  const out=smooth((u-.54)/.38),release=smooth((u-.38)/.32);
  switch(a.type){
- case 'speed':
-  h=mix(lead?1.6:.23,lead?1.59:1.16,tuck);
-  n=mix(lead?-1.27:-.92,lead?-1.35:-2.13,tuck);
-  h=mix(h,lead?1.02:-.49,out);n=mix(n,lead?-.76:-1.1,out);
-  b0=lead?-.76-.73*release:1.29-2.14*release;
-  d=lead?.98-.57*release:.34;f=lead?.36+.85*tuck:.52;
-  shoe=lead?-.28+.36*out:-.97;break;
  case 'jump':case 'leap':
   h=lead?1.54-.68*out:-.47+.28*out;
   n=lead?-1.72+1.18*release:-.52-.92*release;
   b0=lead?-1.35+.91*out:1.59-1.42*out;d=lead?.77:.52+.38*out;
   f=.21+.71*pulse(u,.36,.63,.74,1);shoe=lead?-.67+.78*release:-1.12;break;
- case 'gainer':
-  h=lead?mix(1.75,1.95,tuck):mix(-.3,1.8,tuck);n=mix(lead?-.5:-.6,-2.4,tuck);
-  h=mix(h,lead?1.05:-.3,out);n=mix(n,lead?-.8:-1.1,out);
-  b0=2.5*pulse(u,-.1,.12,.3,.55)-.35*out;d=.3+.9*tuck;f=.28+.5*out;o=.12;shoe=-.7+.5*out;break;
- 
- case 'soft':
-  h=mix(lead?.95:.75,1.75,tuck);n=mix(-.85,-2,tuck);h=mix(h,.62,out);n=mix(n,-.62,out);
-  b0=1.35*pulse(u,-.1,.2,.55,.95)+.2;d=.35;f=.42+.4*out;o=.13;shoe=-.6+.5*out;break;
- case 'dropflip':
-  h=mix(.25,1.95,tuck);n=mix(-.7,-2.45,tuck);h=mix(h,lead?.85:-.1,out);n=mix(n,lead?-.7:-.95,out);
-  b0=2.5-1.5*tuck-1.6*out;d=.4+.7*tuck;f=.3+.6*out;o=.12;shoe=-.6+.4*out;break;
  case 'air':{
   // Folded while it turns, wide open otherwise, legs reaching for the roof at the end.
   const reach=smooth((.5-(1-u)*a.duration)/.36)*(1-tuck);
