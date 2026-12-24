@@ -1,7 +1,7 @@
 // FLOW — locomotion and contact planning. Distances in metres, angles in radians.
 import * as T from './three.module.min.js';
 import {surface} from './city.js';
-import {arc,drawn} from './figures.js';
+import {arc,drawn,tall} from './figures.js';
 const pi=Math.PI, turn=pi*2, sat=x=>Math.max(0,Math.min(x,1));
 const mix=(a,b,t)=>a+(b-a)*t, smooth=x=>sat(x)**2*(3-2*sat(x));
 const pulse=(u,a,b,c,d)=>smooth((u-a)/(b-a))*smooth((d-u)/(d-c));
@@ -38,6 +38,8 @@ export function takeOff(p,a){
  if(a.type==="drop")a.duration*=1.24;
  const support=Math.round((p.phase-.61)/pi);
  a.driving=support%2===0?-1:1;
+ // The free leg leads the figure: the foot on the ground is the one that pushes.
+ if(['jump','leap','air','flip','sideflip','twist','gainer','soft','dropflip'].includes(a.type))a.side=a.driving;
  // Foot that reaches forward on the way out. Flip parity for the second step.
  const lead=a.type==='kong'?-a.driving:['speed','step','jump','leap','lazy'].includes(a.type)?a.side:a.driving;
  let touchdown=Math.round((p.phase+turn*a.length/p.stride+.365)/pi);
@@ -66,7 +68,8 @@ export function takeOff(p,a){
 // Do not cycle the feet through the vault. Carry the entry velocity into a
 // held takeoff pose, then unfreeze the receiving leg before ground contact.
 export function airborne(a,u){
- const fade=(x,v)=>v*a.rate*a.duration*.078*(1-Math.exp(-x/.078));
+ // The stride dies out in the same time, however long the flight.
+ const k=.078*Math.min(1,.8/a.duration),fade=(x,v)=>v*a.rate*a.duration*k*(1-Math.exp(-x/k));
  const entry=a.phase0+fade(u,a.entry),exit=a.phase1-fade(1-u,a.exit);
  return mix(entry,exit,smooth((u-.34)/.29));
 }
@@ -130,7 +133,7 @@ export function motion(a,u,neutral,pose){
  let {y,lean,gaze,tilt,twist,spin,grip,tuck,w,roll,handS}=pose;
  // Freeze the running bob at its launch and landing values: only the arc moves the hips.
  const bob=ph=>.049*Math.cos(2*ph-.08);
- const ballistic=()=>mix(neutral+bob(airborne(a,u))-bob(u<.5?a.phase0:a.phase1),at,air)+(drawn(type)?arc(type,u):rise(a)*vaultArc(u));
+ const ballistic=()=>mix(neutral+bob(airborne(a,u))-bob(u<.5?a.phase0:a.phase1),at,air)+(drawn(type)?arc(type,u)+(a.target.h-tall(type))*pulse(u,0,.3,.55,1):rise(a)*vaultArc(u));
 
  if(rise(a))y=ballistic();
  // A landing higher or lower than the launch.
@@ -145,7 +148,7 @@ export function motion(a,u,neutral,pose){
   twist=(type!=='precision'?-.35*k*Math.cos(pi*u):.07*k)*air;
  }else if(type==='air'){
   // The finger turns the body (see whirl in course.js); the path does not depend on it.
-  w=pulse(u,0,.08,.94,1);tuck=a.tuck;y=b.y+flight(a,u*a.duration)+mix(neutral-b.y,.96,w);
+  w=pulse(u,0,.1/a.duration,.94,1);tuck=a.tuck;y=b.y+flight(a,u*a.duration)+mix(neutral-b.y,.96,w);
   spin=-a.turn;if(a.vrille)twist=k*a.turn;lean=mix(lean,-.2-.32*tuck+.12*Math.sin(u*a.duration*4.1)*(1-tuck),w);gaze=mix(gaze,.1-.45*tuck,w);
  }else if(type==='gainer'){
   // Backward rotation while still travelling forward: one leg kicks it off.
@@ -220,6 +223,8 @@ export function flightLimb(a,u,lead,tuck,values){
   b0=mix(mix(lead?1.9:1.35,.92,tuck),.55,reach);d=mix(.22,1.3,tuck)+.25*reach;
   // Unfolded, the legs keep running on air and the arms wheel against them.
   {const free=(1-tuck)*(1-reach)*smooth(u*a.duration/.2),c=u*a.duration*8.2+(lead?0:pi);h+=free*(.62*Math.cos(c)-(lead?.45:-.45));n+=free*(.42*Math.sin(c)-.1);b0+=free*.75*Math.sin(c+.6);d+=free*.3*(1+Math.cos(c));}
+ // The push comes first: one leg stretches down to the board, the other knee goes up with the arms.
+  {const push=1-smooth((u*a.duration-.06)/.2);h=mix(h,lead?1.35:-.5,push);n=mix(n,lead?-1.75:-.1,push);b0=mix(b0,lead?1.2:1.7,push);d=mix(d,.6,push)}
  f=mix(mix(1.3,.24,tuck),.95,reach);o=.13;shoe=mix(-.9,-.15,reach);break;}
  case 'climb':
   h+=lead?.58*pulse(u,.05,.22,.33,.49):.22*pulse(u,.16,.33,.48,.54);
@@ -277,11 +282,12 @@ export function groundSolver(pelvis){
   global.multiply(sole);
   l.thigh.quaternion.slerp(q,alpha);l.shin.quaternion.slerp(kq,alpha);l.foot.quaternion.slerp(global,alpha);
  }
- // Fold a leg that would sink into the ground, leaving the pelvis on its path.
- function clearFoot(l,depth){
-  l.foot.getWorldPosition(to);to.y+=depth;
+ // Move a foot, to keep it out of the ground or where it stands, leaving the pelvis on its path.
+ function clearFoot(l,depth,x=0,z=0){
+  l.foot.getWorldPosition(to);to.y+=depth;to.x+=x;to.z+=z;
   l.foot.getWorldQuaternion(sole);
-  pole.copy(l.shin.position).applyQuaternion(l.thigh.quaternion);
+  // A leg almost straight no longer tells where its knee points: forward, then.
+  pole.copy(l.shin.position).applyQuaternion(l.thigh.quaternion);pole.z-=.06;
   reach(l,1);
  }
  // Press the sole flat against a wall. "n" points from the wall to the runner.

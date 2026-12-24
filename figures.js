@@ -10,7 +10,7 @@ const rad=Math.PI/180;
 const figures={
  // Dive over the wall, both palms on it, then the legs shoot through between the arms.
  kong:{
-  on:'wall',time:.72,fall:9.12,push:1.64,
+  on:'wall',tall:.98,time:.72,fall:9.12,push:1.64,
   // When each palm is down, and where on the wall.
   hands:{d:[.215,.385],f:[.235,.405]},reach:-.04,
   trunk:[-.4,-16,-.14,-28,0,-34,.12,-62,.23,-84,.35,-84,.45,-60,.56,-30,.68,-8,.82,-4,1,-15,1.15,-27,1.4,-18],
@@ -30,7 +30,7 @@ const figures={
  },
  // Feet first and seated above the obstacle; the palms land behind the hips and throw them forward. The free leg lands first.
  dash:{
-  on:'garden',time:.66,fall:6,push:2.2,
+  on:'garden',tall:.78,time:.66,fall:6,push:2.2,
   hands:{d:[.41,.56],f:[.43,.58]},reach:.1,
   trunk:[-.4,-16,-.12,-20,0,-10,.14,12,.3,32,.46,34,.6,14,.75,-10,.9,-18,1.05,-20,1.2,-24,1.4,-18],
   hips:[-.4,-8,-.05,-8,.1,14,.25,40,.42,46,.58,24,.74,2,.9,-5,1.2,-8],
@@ -46,6 +46,21 @@ const figures={
          f:[-.4,70,0,60,.15,40,.33,22,.47,14,.61,8,.74,18,.92,54,1.1,78,1.4,84]},
   spread:{d:[-.4,8,0,18,.16,48,.32,44,.46,20,.6,16,.72,32,.88,20,1.1,10],f:[-.4,8,0,18,.17,46,.33,46,.47,20,.61,16,.74,34,.9,20,1.1,10]},
   open:{d:[0,4,.25,8,.45,6,.7,5,1,4],f:[0,4,.25,5,.45,5,.7,5,1,4]}
+ },
+ // The missed move: a shin hits the front of the obstacle, the body folds over it on its hands, the legs drag behind.
+ // Time runs from the shock to the landing.
+ trip:{
+  hands:{d:[.1,.46],f:[.13,.49]},reach:0,feet:{d:[-.1,.1,-.05,-.4]},
+  trunk:[-.1,-16,.1,-40,.28,-84,.46,-98,.66,-74,.84,-50,1,-44,1.4,-18],
+  hips:[-.1,-8,.1,-18,.28,-62,.46,-84,.66,-58,.86,-26,1,-20,1.4,-8],
+  gaze:[-.1,-8,.18,-6,.46,-34,.7,-22,1,-12,1.4,-6],
+  thigh:{d:[-.1,24,.08,12,.28,-54,.46,-86,.62,-58,.78,14,.9,42,1,30],f:[-.1,-24,.1,-20,.28,-70,.46,-96,.64,-78,.8,-22,.92,2,1,-6]},
+  knee: {d:[-.1,-56,.08,-50,.28,-34,.46,-26,.62,-84,.78,-94,.9,-42,1,-24],f:[-.1,-50,.1,-34,.28,-22,.46,-38,.64,-78,.8,-102,1,-88]},
+  ankle:{d:[-.1,4,.1,-6,.28,-40,.5,-44,.8,-8,1,2],f:[-.1,-20,.28,-44,.5,-46,.8,-22,1,-16]},
+  arm:  {d:[-.1,-10,.1,64,.28,38,.46,-14,.62,4,.8,78,1,58,1.4,0],f:[-.1,-24,.12,56,.3,34,.48,-18,.66,18,.84,88,1,66,1.4,-10]},
+  elbow:{d:[-.1,60,.1,34,.28,40,.46,18,.7,34,1,44,1.4,80],f:[-.1,64,.12,38,.3,44,.48,20,.72,30,1,40,1.4,80]},
+  spread:{d:[-.1,10,.2,16,.46,14,.7,46,1,40,1.4,10],f:[-.1,10,.2,16,.46,14,.7,52,1,44,1.4,10]},
+  open:{d:[-.1,4,.4,7,1,5],f:[-.1,4,.4,9,1,6]}
  }
 };
 // Smooth curve through the keys: neither its slope nor its bend ever jumps, so nothing starts or stops dead.
@@ -67,7 +82,9 @@ for(const g of Object.values(figures))g.at=each(g,v=>Array.isArray(v)?curve(v):A
 const ease=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x)};
 export const drawn=type=>type in figures;
 export const palmAt=type=>figures[type].reach;
-const known=Object.fromEntries(Object.entries(figures).map(([name,g])=>[g.on,[name,g.time]]));
+const known=Object.fromEntries(Object.entries(figures).filter(([,g])=>g.on).map(([name,g])=>[g.on,[name,g.time]]));
+// Height of the obstacle the figure was drawn for: the body goes higher or lower over another one.
+export const tall=type=>figures[type].tall;
 export const upon=kind=>known[kind]??[];
 // Height of the body above its run: a push of the leg, a fall, the push of the hands, a second fall.
 const leg=.1;
@@ -77,6 +94,9 @@ export function arc(type,u){
 }
 // How firmly a hand holds the obstacle.
 export const palm=(type,u,own)=>{const [a,b]=figures[type].hands[own?'d':'f'];return ease((u-a+.16)/.16)*ease((b+.1-u)/.1)};
+// How firmly a foot stands on the obstacle, with the place of its ball: from the middle of the top, along the run and up.
+// A place before the front edge, given by a negative height, is on the front face.
+export function step(type,u,own){const c=figures[type].feet?.[own?'d':'f'];return c&&[ease((u-c[0]+.08)/.08)*ease((c[1]+.08-u)/.08),c[2],c[3]]}
 // How much of the figure shows: arms and trunk get ready before the feet leave the ground, and settle after the landing.
 export const share=u=>({top:ease((u+.4)/.3)*ease((1.4-u)/.38),hips:ease((u+.06)/.1)*ease((1.4-u)/.38),legs:ease((u+.06)/.09)*ease((1.02-u)/.16)});
 // Writes the pose into "to", in the order of the joints of gestes.js.

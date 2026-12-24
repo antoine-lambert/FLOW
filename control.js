@@ -1,5 +1,5 @@
 import {footfall,takeOff,airborne,fallSpeed,rollExit} from './motion.js';
-import {level} from './niveau.js';
+import {level,airs} from './niveau.js';
 import {scan,choose,walk,above,free,hang} from './city.js';
 import {wrap,clamp,advance,top} from './arena.js';
 const ease=x=>1-Math.exp(-x);
@@ -52,7 +52,9 @@ export function travel(p,dt,drive,angle){
   // Late, or missed: the move is taken up where it should be by now.
   const held=due&&!asked&&hit.leap?hang(p,hit,dx,ds):null,back=due&&!hit.air&&!held?Math.max(0,hit.trigger-hit.a):0;
   const act=due?held||choose(back?{...p,x:p.x-dx*back,s:p.s-ds*back}:p,back?{...hit,a:hit.a+back,end:hit.end+back,far:hit.far+back}:hit,dx,ds):null;
-  approach=asked&&(!hit.block||act)?hit:null;near=hit&&!hit.block?hit:null;
+  approach=asked&&(!hit.block||act)?hit:null;
+  // The end of a springboard is above the runner: look for it on purpose.
+  near=hit||(airs.some(([x])=>x>p.x&&x-p.x<3.2)?scan({...p,far:true},dx,ds):null);if(near?.block)near=null;
   // Legs still taking a landing are already bent: no extra crouch, and no jump over a pool before they have.
   const taking=p.fall&&p.since<.12;
   const want=!approach||taking?0:p.go?1:clamp(1-(hit.a-hit.trigger)/Math.max(.5,p.v*.24),0,1);

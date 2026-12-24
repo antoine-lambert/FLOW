@@ -2,9 +2,11 @@
 // ?niveau=port opens another level than the first one. Each level file only holds its own places and colours.
 import {toits} from './toits.js';
 import {port} from './port.js';
+import {atelier} from './atelier.js';
 export const levels=[toits,port];
 const wanted=typeof location!=='undefined'?/niveau=(\w+)/.exec(location.search)?.[1]:null;
-export const level=levels.find(l=>l.id===wanted)??levels[0];
+// The test level opens from its address only.
+export const level=[...levels,atelier].find(l=>l.id===wanted)??levels[0];
 export const following=levels[(levels.indexOf(level)+1)%levels.length];
 // Lengths added inside some roofs after the first sketch, so that long moves have room: [from, metres].
 export const along=x=>(level.added??[]).reduce((v,[at,more])=>x>at?v+more:v,x);
@@ -19,12 +21,13 @@ level.build({
  spring:(b,y,lift)=>{blocks.push([b-3,b,-1.1,1.1,y,y,'tremplin',y+.8]);springs.push([b,lift])},
  deck:(a,b,top)=>blocks.push([a,b,-1.3,1.9,top-.18,top,'passerelle']),
  cargo:(a,b,n)=>{for(let i=0;i<n;i++)blocks.push([a,b,-1.3,1.5+(i%2)*.1,i*2.4,(i+1)*2.4,'conteneur'])},
- put:(y,list)=>{for(const [x,kind] of list)props.push([x,kind,y])},
+ // An obstacle may have its own width and height.
+ put:(y,list)=>{for(const [x,kind,w=size[kind][0],h=size[kind][2]] of list)props.push([x,kind,y,w,h])},
  extra:(y,list)=>{for(const [x,s,look] of list)posts.push([x,s,y,look])}
 });
 export const objects=[
  ...blocks.map(([a,b,c,d,y,top,look,foot])=>({x:(along(a)+along(b))/2,s:(c+d)/2,w:along(b)-along(a),d:d-c,y,h:top-y,kind:'tower',look,foot})),
- ...props.map(([x,kind,y])=>({x:along(x),s:0,w:size[kind][0],d:size[kind][1],y,kind,h:size[kind][2],look:kind})),
+ ...props.map(([x,kind,y,w,h])=>({x:along(x),s:0,w,d:size[kind][1],y,kind,h,look:kind})),
  ...posts.map(([x,s,y,look])=>({x:along(x),s,w:bulk[look][0],d:bulk[look][1],y,h:bulk[look][2],kind:'post',look}))
 ].map((o,id)=>({id,...o}));
 export const airs=springs.map(([x,lift])=>[along(x),lift]);

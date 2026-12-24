@@ -1,6 +1,6 @@
 // Behind the roofs, seen from the south: one backdrop for each level.
 const chalk=0xfff3d9,navy=0x283757,terra=0xcd6344;
-export function horizon(all){({toits,port})[all.level.id](all)}
+export function horizon(all){({toits,port}[all.level.id]??port)(all)}
 function toits({ink,flush,rand,pick,water,along,level,box,pole,orb,cone,tree,palm,building}){
  // The harbour lies between A and B; the upper town goes on past the finish.
  const [A,B]=level.harbour,E=along(level.flag[0])+48,mid=(A+B)/2,wide=B-A;
