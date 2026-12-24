@@ -1,7 +1,7 @@
 import {groundSolver,motion,flightLimb,fallSpeed,spring,rise as leap} from './motion.js';
 import {joiner} from './raccord.js';
 import {surface as floorAt} from './city.js';
-import {drawn,figure,palm,palmAt,share} from './figures.js';
+import {drawn,figure,palm,palmAt,share,upon} from './figures.js';
 import * as T from './three.module.min.js';
 import {cel} from './cel.js';
 import {makeBody} from './body.js';
@@ -73,7 +73,7 @@ export function athlete(scene){
   return mass.sub(root.position);
  }
  // In the air it is this point that flies along the arc, and the hips that turn around it. In a run it stays about here.
- const thrown=['air','leap','jump','precision','flip','sideflip','twist','gainer','soft','dropflip','kong'],ahead=.1,above=.05;
+ const thrown=['air','leap','jump','precision','flip','sideflip','twist','gainer','soft','dropflip','kong','dash'],ahead=.1,above=.05;
  const bump=(u,a,b,c,d)=>ease((u-a)/(b-a))*ease((d-u)/(d-c));
  const cycle=(keys,t)=>{
   const n=keys.length,f=(t%1+1)%1*n,i=f|0,k=f-i;
@@ -141,20 +141,13 @@ export function athlete(scene){
    y+=b.y-base;
    const neutral=y;
    switch(type){
-    case 'dash':case 'step':{
-     const dash=type==='dash',step=type==='step';
-     if(dash)gaze-=.5*w;
-     tuck=dash?bump(u,0,.2,.6,.88):bump(u,.1,.36,.63,.89);
-     y=mix(y,rise,w)+leap(A)*arc;
-     if(dash)y+=.18*bump(u,.07,.22,.26,.45);
-     
-     lean=mix(lean,dash?.7:step?-.49:-.67,w);
-     twist=(step?-.56:dash?.11:.18)*tuck*dir;
-     tilt=step?.38*dir*tuck:0;
-     handY=b.y+A.target.h;handS=b.s+(dash?.2:0);grip=dash?bump(u,.32,.44,.56,.68):bump(u,.17,.35,.47,.68);
+    case 'step':{
+     tuck=bump(u,.1,.36,.63,.89);
+     y=mix(y,rise,w)+leap(A)*arc;lean=mix(lean,-.49,w);twist=-.56*tuck*dir;tilt=.38*dir*tuck;
+     handY=b.y+A.target.h;handS=b.s;grip=bump(u,.17,.35,.47,.68);
      break;
     }
-    case 'kong':w=0;handY=b.y+A.target.h;handS=b.s+palmAt(type);break;
+    case 'kong':case 'dash':w=0;handY=b.y+A.target.h;handS=b.s+palmAt(type);break;
     case 'speed':case 'lazy':tuck=bump(u,.16,.42,.55,.88);
      y=mix(y,rise,w)+.921*arc;tilt=dir*(type==='speed'?.78:type==='lazy'?.45:1.04)*tuck;twist=-dir*(type==='lazy'?1.1:.34)*w;
      lean=mix(lean,-.65,w);grip=bump(u,.20,.35,.47,.6);handY=b.y+1.14;handS=b.s;
@@ -190,10 +183,10 @@ export function athlete(scene){
 
   // A drawn figure shows from the last stride before it to the first one after it.
   let fig=null,when0=u,drive=1;
-  if(A){past=drawn(type)?A:null;if(past){fig=type;drive=A.driving}}
+  if(A){past=drawn(type)?A:null;if(past){fig=type;drive=-A.driving}}
   else if(p.down)past=null;
-  else if(past&&p.fall&&(when0=1+since/past.duration)<1.4){fig=past.type;drive=past.driving}
-  else {past=null;const n=p.launch;if(n?.kind==='wall'&&v>=4.2&&!p.bold){when0=-n.left/v/.72;fig='kong';drive=Math.round((n.phase-.61)/PI)%2?1:-1}}
+  else if(past&&p.fall&&(when0=1+since/past.duration)<1.4){fig=past.type;drive=-past.driving}
+  else {past=null;const n=p.launch,[name,time]=upon(n?.sure&&n.kind);if(name&&v>=4.2&&!p.bold){when0=-n.left/v/time;fig=name;drive=Math.round((n.phase-.61)/PI)%2?-1:1}}
   const shows=fig?share(when0):{top:0,hips:0,legs:0};if(fig)figure(fig,when0,drive,drawing);
   const freedom=(1-w);
   let shown=0,act=0,legs=0;
@@ -269,8 +262,6 @@ export function athlete(scene){
    if(A){
     let h=0,n=0,b0=0,d=0,f=.24,o=.12,shoe=-.54;
     switch(type){
-     case 'dash':
-      h=mix(.76,lead?1.77:1.53,tuck);n=mix(-1.06,lead?-.34:-.54,tuck);b0=-.87;d=.32;f=.31;shoe=.88;break;
      case 'step':
       h=lead?1.72:1.51;n=lead?-1.24:-1.71;b0=lead?.72:.49;d=.54;f=lead?1.12:.45;o=.29;break;
      case 'speed':
@@ -411,6 +402,11 @@ export function athlete(scene){
    // Contact has the last word: the hips may go on sinking, the knees take it up, and the hands stay on what they lean on.
    root.updateMatrixWorld(true);
    if(d<0)for(const l of limbs){const low=Math.min(tip(l),support(l.foot,0,-.116,.065)),depth=floorAt(sample.x,-sample.z,base,.1)+.003-low;if(depth>0&&depth<.4)clearFoot(l,depth)}
+   // A figure that succeeds goes over: a foot on its way rises along a slope up to the edge of the obstacle.
+   if(A&&drawn(type)&&!A.botch)for(const l of limbs)for(const z of [-.12,.065]){
+    const low=support(l.foot,0,-.116,z),far=Math.abs((sample.x-A.x)*A.dx-(sample.z+A.s)*A.ds-A.b.s)-A.target.w/2,depth=A.b.y+A.target.h+.015-1.6*Math.max(0,far)-low;
+    if(depth>0&&depth<.5)clearFoot(l,depth);
+   }
    for(const l of limbs)if(l.grip>0)plant(l,...l.on,l.grip,false);
   }
   if(dress)dress(t,{run,tuck,air:A&&fig?bump(u,0,.2,.8,1):w,type,yaw:p.yaw});

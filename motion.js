@@ -1,25 +1,27 @@
 // FLOW — locomotion and contact planning. Distances in metres, angles in radians.
 import * as T from './three.module.min.js';
 import {surface} from './city.js';
+import {arc,drawn} from './figures.js';
 const pi=Math.PI, turn=pi*2, sat=x=>Math.max(0,Math.min(x,1));
 const mix=(a,b,t)=>a+(b-a)*t, smooth=x=>sat(x)**2*(3-2*sat(x));
 const pulse=(u,a,b,c,d)=>smooth((u-a)/(b-a))*smooth((d-u)/(d-c));
 
 // Adapt the last stride over the approach, within a bounded cadence range.
 // The launch is just after toe-off. Keep the same choice across physics ticks.
-export function footfall(p,hit,ds){
+export function footfall(p,hit,ds,sure){
  const left=hit?hit.a-hit.trigger:Infinity;
  if(!hit||left>2.65||p.v<1.6){
   p.launch=null;
- }else if(p.launch?.id!==hit.b.id){
+ }else if(p.launch?.id!==hit.b.id||!p.launch.sure){
+  // Chosen again while the speed settles, until the move is certain.
   const forecast=p.phase+turn*Math.max(0,left)/p.stride;
   p.launch={id:hit.b.id,phase:Math.round((forecast-.61)/pi)*pi+.61};
  }
- // What is coming and how far: the body gets ready for it.
- if(p.launch){p.launch.left=left;p.launch.kind=hit.b.kind}
+ // What is coming and how far: once the move is certain, the body gets ready for it.
+ if(p.launch){p.launch.sure=sure;p.launch.left=left;p.launch.kind=hit.b.kind}
  // A heavy landing holds the foot down longer before the cadence returns.
  const natural=turn*ds/p.stride*(p.fall?1-.35*Math.exp(-((p.since/.12)**4)):1);
- const adjusted=p.launch?(p.launch.phase-p.phase)*ds/Math.max(ds,.001,left):natural;
+ const adjusted=p.launch&&(sure||left>0)?(p.launch.phase-p.phase)*ds/Math.max(ds,.001,left):natural;
  p.phase+=Math.max(natural*.71,Math.min(natural*1.29,adjusted));
  // Capture the ankle's ground reference once, retaining it during turns.
  p.pins??={};
@@ -37,7 +39,7 @@ export function takeOff(p,a){
  const support=Math.round((p.phase-.61)/pi);
  a.driving=support%2===0?-1:1;
  // Foot that reaches forward on the way out. Flip parity for the second step.
- const lead=['speed','step','jump','leap','lazy','dash'].includes(a.type)?a.side:a.driving;
+ const lead=a.type==='kong'?-a.driving:['speed','step','jump','leap','lazy'].includes(a.type)?a.side:a.driving;
  let touchdown=Math.round((p.phase+turn*a.length/p.stride+.365)/pi);
  if((touchdown%2===0?1:-1)!==lead)touchdown++;
  a.phase1=touchdown*pi-(rise(a)?.5:.365);
@@ -87,9 +89,6 @@ function track(keys,t){
 const thrust=.1,launchV=1/(thrust/2+(1-thrust)**2/(4*(1-thrust/2)));
 const fallG=2*launchV*(1-thrust/2)/(1-thrust)**2;
 const vaultArc=u=>u<thrust?launchV*u*u/(2*thrust):launchV*(u-thrust/2)-fallG*(u-thrust)**2/2;
-// The same with a push of the hands on the way, between two moments: the runner leaves the ground lower and is thrown again.
-const pushed=.95,handsOn=.225,handsOff=.395,middle=(handsOn+handsOff)/2,kick=(fallG*(1-thrust)**2/2-(1-middle)*pushed)/(1-thrust/2);
-const kongArc=u=>{const h=handsOff-handsOn,x=(u-handsOn)/h,lift=x<=0?0:x>=1?u-middle:h*x*x*x*(1-x/2);return u<thrust?kick*u*u/(2*thrust):kick*(u-thrust/2)-fallG*(u-thrust)**2/2+pushed*lift};
 // Height added to the hips by each jump, or 0 when it does not end in a fall.
 export function rise(a){
  switch(a.type){
@@ -131,7 +130,7 @@ export function motion(a,u,neutral,pose){
  let {y,lean,gaze,tilt,twist,spin,grip,tuck,w,roll,handS}=pose;
  // Freeze the running bob at its launch and landing values: only the arc moves the hips.
  const bob=ph=>.049*Math.cos(2*ph-.08);
- const ballistic=()=>mix(neutral+bob(airborne(a,u))-bob(u<.5?a.phase0:a.phase1),at,air)+rise(a)*(type==='kong'?1.15*kongArc(u):vaultArc(u));
+ const ballistic=()=>mix(neutral+bob(airborne(a,u))-bob(u<.5?a.phase0:a.phase1),at,air)+(drawn(type)?arc(type,u):rise(a)*vaultArc(u));
 
  if(rise(a))y=ballistic();
  // A landing higher or lower than the launch.
@@ -144,9 +143,6 @@ export function motion(a,u,neutral,pose){
  }else if(type==='jump'||type==='leap'||type==='precision'){
   lean+=air*(-.126+.21*Math.sin(u*pi));
   twist=(type!=='precision'?-.35*k*Math.cos(pi*u):.07*k)*air;
- }else if(type==='dash'){
-  // Feet first, then seated just above the obstacle while the hands push behind.
-  y+=.27*pulse(u,.01,.18,.24,.44);
  }else if(type==='air'){
   // The finger turns the body (see whirl in course.js); the path does not depend on it.
   w=pulse(u,0,.08,.94,1);tuck=a.tuck;y=b.y+flight(a,u*a.duration)+mix(neutral-b.y,.96,w);

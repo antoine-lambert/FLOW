@@ -169,7 +169,7 @@ export function makeSound(){
    play(ground,.34,.86);play('whoosh',heavy?.4:.2,heavy?.8:1.15);cues=[];
    const hands=(u,gap=.05)=>{for(const [k,s] of [[0,-.16],[gap,.16]])cues.push([u+k,()=>{play('slap',.42,1,s);play(what,.2,1.25,s);if(a.target?.kind==='rail')play('ring',.3,1,s)}])};
    const foot=(u,g=.34,m=what)=>cues.push([u,()=>play(m,g,1)]);
-   ({kong:()=>hands(.24,.02),speed:()=>hands(.31,1),lazy:()=>hands(.34,.12),dash:()=>hands(.49,.03),
+   ({kong:()=>hands(.24,.02),speed:()=>hands(.31,1),lazy:()=>hands(.34,.12),dash:()=>hands(.43,.03),
      step:()=>{hands(.3,1);foot(.44)},climb:()=>{hands(.28,.03);foot(.42,.24);foot(.52,.2);foot(.8,.28)},slide:()=>cues.push([.16,()=>play('scrape',.4)]),
      drop:()=>cues.push([.54,()=>{play('thud',.75);play('roll',.6)}]),gainer:()=>cues.push([.4,()=>play('whoosh',.3,1.25)]),dropflip:()=>cues.push([.4,()=>play('whoosh',.3,1.2)]),
      flip:()=>cues.push([.4,()=>play('whoosh',.28,1.3)]),sideflip:()=>cues.push([.4,()=>play('whoosh',.28,1.3)]),twist:()=>cues.push([.35,()=>play('whoosh',.32,1.35)])})[type]?.();

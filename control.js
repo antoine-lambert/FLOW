@@ -23,7 +23,7 @@ export function travel(p,dt,drive,angle){
  p.land=Math.max(0,p.land-dt*4.8);
  if(p.fall)p.since+=dt;
  if(p.crouch){p.lifted+=dt;p.crouch=rollExit*(1+22*p.lifted)*Math.exp(-22*p.lifted)}
- let begin,end,approach,over=0;
+ let begin,end,approach,near,over=0;
  if(p.action){
   const a=p.action;
   if(advance(p,dt)>=1){
@@ -52,7 +52,7 @@ export function travel(p,dt,drive,angle){
   // Late, or missed: the move is taken up where it should be by now.
   const held=due&&!asked&&hit.leap?hang(p,hit,dx,ds):null,back=due&&!hit.air&&!held?Math.max(0,hit.trigger-hit.a):0;
   const act=due?held||choose(back?{...p,x:p.x-dx*back,s:p.s-ds*back}:p,back?{...hit,a:hit.a+back,end:hit.end+back,far:hit.far+back}:hit,dx,ds):null;
-  approach=asked&&(!hit.block||act)?hit:null;
+  approach=asked&&(!hit.block||act)?hit:null;near=hit&&!hit.block?hit:null;
   // Legs still taking a landing are already bent: no extra crouch, and no jump over a pool before they have.
   const taking=p.fall&&p.since<.12;
   const want=!approach||taking?0:p.go?1:clamp(1-(hit.a-hit.trigger)/Math.max(.5,p.v*.24),0,1);
@@ -77,7 +77,8 @@ export function travel(p,dt,drive,angle){
   p.phase=airborne(a,u);
  }else{
   p.stride+=(targetStride-p.stride)*ease(dt*18);
-  footfall(p,approach,end?over:ds);
+  // The strides fit the obstacle before any gesture: whenever it comes, the right foot is there to push.
+  footfall(p,approach??near,end?over:ds,!!approach);
  }
  p.push+=(clamp((p.v-oldV)/(dt*17),-1,1)-p.push)*ease(dt*8);
  p.turn+=(clamp(wrap(p.yaw-oldYaw)/dt*.14,-.96,.96)-p.turn)*ease(dt*7.5);
