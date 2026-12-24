@@ -163,7 +163,7 @@ export function makeSound(){
   toggle(){on=!on;keep();if(on)api.unlock();else ctx?.suspend().catch(()=>{});return on},
   toggleTune(){tune=!tune;keep();api.unlock();if(ctx)to(music.gain,tune?.5:0,.15);return tune},
   sleep(hidden){if(ctx&&on)(hidden?ctx.suspend():ctx.resume()).catch(()=>{})},
-  step:guard((ground,pace,side)=>{play(ground,.1+.26*pace,.94+.12*pace,side*.14)}),
+  step:guard((ground,pace,side)=>{play(ground,.12+.3*pace,.86+.1*pace,side*.14);play('thud',.05+.17*pace,1.35)}),
   // Contacts are cued on the progress of the move.
   move:guard((name,p,ground)=>{
    const a=p.action,type=a.type,what=a.target?props[a.target.kind]??looks[a.target.look]??'stone':'stone',heavy=['air','flip','sideflip','twist','gainer','dropflip','leap','drop'].includes(type);
@@ -176,7 +176,7 @@ export function makeSound(){
      flip:()=>cues.push([.4,()=>play('whoosh',.28,1.3)]),sideflip:()=>cues.push([.4,()=>play('whoosh',.28,1.3)]),twist:()=>cues.push([.35,()=>play('whoosh',.32,1.35)])})[type]?.();
    cues.sort((x,y)=>x[0]-y[0]);
   }),
-  land:guard((ground,force)=>{if(api.flew)tick=0;play(ground,.3+.4*force,.9);play(ground,.22+.25*force,1,.12);play('thud',.12+.75*force,1.1-.25*force)}),
+  land:guard((ground,force)=>{if(api.flew)tick=0;play(ground,.3+.4*force,.9);play(ground,.22+.25*force,1,.12);play('thud',.25+.8*force,1-.25*force);if(force>.55)play('out',.12+.25*force,.85,.05)}),
   trip:guard(()=>{play('scrape',.5,1.2);play('thud',.7);play('out',.4,.8)}),
   crash:guard(ground=>{play('thud',1,.8);play(ground,.6,.75);play('scrape',.6,.8);play('out',.6,.7);play('slap',.4,.8)}),
   wings:guard(()=>{if(ctx.currentTime<flown)return;flown=ctx.currentTime+1.4;play('wings',.3,1,Math.random()-.5,town)}),

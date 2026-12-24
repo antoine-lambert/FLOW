@@ -88,8 +88,8 @@ export function athlete(scene){
  const sprintShoe=[0,-.76,-1.19,-1.42,-1.44,-1.26,-.81,-.55,-.31,-.18,.05,.11];
  // Weight. "ready": the hips go down before a take-off, then the leg drives them up, so that the jump is already under way
  // when the foot leaves the ground. "heft": what the body does without being asked when a contact loads it.
- const ready={k:0,t:0,of:null,e:0,w:0},seen={y:0,v:0,a:0,t:0},heft=[[chest,.0021,23,.5],[head,.0024,15,.45],...limbs.map(l=>[l.elbow,.0065,16,.45]),...limbs.map(l=>[l.arm,.0026,13,.5])].map(([o,k,w,z])=>({o,k,w,z,x:0,v:0}));
- const DEEP=.18,SETTLE=.11,DRIVE=21;
+ const ready={k:0,t:0,of:null,e:0,w:0},seen={y:0,v:0,a:0,t:0},heft=[[chest,.0038,19,.5],[head,.0042,13,.45],...limbs.map(l=>[l.elbow,.011,14,.45]),...limbs.map(l=>[l.arm,.0048,11,.5])].map(([o,k,w,z])=>({o,k,w,z,x:0,v:0}));
+ const DEEP=.24,SETTLE=.12,DRIVE=24;
  function gather(p,t,v,A){
   const n=p.launch,h=Math.max(0,Math.min(.05,t-ready.t)),left=!A&&!p.down&&n?.kind&&n.kind!=='gate'&&v>3.4?n.left/v:9;ready.t=t;
   // The obstacle is enough to make the runner ready; the gesture makes it go all the way down.
@@ -139,11 +139,11 @@ export function athlete(scene){
   const wave=Math.sin(phase-.11),travel=phase/(2*PI);
   const land=1-p.land,since=p.fall?p.since:0;
   // With a known fall speed, the legs give way at that speed, then recover.
-  const settled=[.12,.15,.095][p.mark?p.mark>0?2:1:0],load=p.fall?34.14*since*Math.exp(-since/settled):land<.26?ease(land/.26):1-ease((land-.26)/.74);
+  const settled=[.19,.21,.14][p.mark?p.mark>0?2:1:0],load=p.fall?34.14*since*Math.exp(-since/settled):land<.26?ease(land/.26):1-ease((land-.26)/.74);
   const anticipate=A?A.prep*(1-ease(u/.19)):p.prepare;
-  const sinking=gather(p,t,v,A),compression=load*(p.fall?p.fall/34.14:(.085+.08*sprint)*(p.impact??1));
+  const given=load*(p.fall?p.fall/34.14:(.085+.08*sprint)*(p.impact??1)),compression=.5*(1-Math.exp(-given/.5)),ask=gather(p,t,v,A),sinking=ask>0?ask*Math.max(0,1-Math.max(0,compression)/.24):ask; // legs already bent by a landing need no other crouch
   const breath=Math.sin(t*2.7+.35),settle=Math.sin(t*.89);
-  const runningHeight=mix(.979-.011*Math.cos(2*phase),.96-.049*Math.cos(2*phase-.08),gait);
+  const runningHeight=mix(.979-.011*Math.cos(2*phase),.948-.059*Math.cos(2*phase-.08),gait);
   let y=base+mix(.983+.003*breath,runningHeight,run)-compression-sinking-(p.crouch||0)-(p.sink||0);
   const lean0=-.096-.42*(p.slope||0)-.057*run-.157*sprint-compression*1.94-Math.max(0,sinking)*1.1-.068*(p.push||0);
   let lean=lean0,spin=0,tilt=0,twist=0,gaze=-lean*.70+.036,w=0,grip=0,handY=0,handS=0;

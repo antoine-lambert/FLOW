@@ -2,7 +2,7 @@
 // with sizes of obstacles that the other levels do not have. Free to change: no record depends on it.
 import {port} from './port.js';
 export const atelier={
- id:'atelier',name:'L’atelier',version:1,start:5,medals:[['Or',34],['Argent',38],['Bronze',44]],
+ id:'atelier',name:'L’atelier',version:2,start:5,medals:[['Or',38],['Argent',42],['Bronze',49]],
  build({roof,spring,put}){
   // Speed vault, a kong over a tall and wide wall, a dash over a low box, a jump.
   roof(-20,54,5,'gravier');put(5,[[14,'rail'],[24,'wall',.95,1.12],[34.5,'garden',1.25,.68],[45,'bench']]);

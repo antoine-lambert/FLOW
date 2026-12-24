@@ -20,7 +20,7 @@ export function footfall(p,hit,ds,sure){
  // What is coming and how far: once the move is certain, the body gets ready for it.
  if(p.launch){p.launch.sure=sure;p.launch.left=left;p.launch.kind=hit.leap?'leap':hit.arm?'arm':hit.air||hit.down?'':hit.b.kind;p.launch.turn=hit.b.turn}
  // A heavy landing holds the foot down longer before the cadence returns.
- const natural=turn*ds/p.stride*(p.fall?1-.35*Math.exp(-((p.since/.12)**4))+(p.mark<0?.24*smooth((p.since-.15)/.08)*(1-smooth((p.since-.5)/.2)):0):1); // and one more step after a poor one
+ const natural=turn*ds/p.stride*(p.fall?1-.45*Math.exp(-((p.since/.17)**4))+(p.mark<0?.24*smooth((p.since-.15)/.08)*(1-smooth((p.since-.5)/.2)):0):1); // and one more step after a poor one
  const adjusted=p.launch&&(sure||left>0)?(p.launch.phase-p.phase)*ds/Math.max(ds,.001,left):natural;
  p.phase+=Math.max(natural*.71,Math.min(natural*1.29,adjusted));
  // Capture the ankle's ground reference once, retaining it during turns.
@@ -135,7 +135,7 @@ export function motion(a,u,neutral,pose){
  const at=b.y+.926, air=pulse(u,0,.25,.69,1);
  let {y,lean,gaze,tilt,twist,spin,grip,tuck,w,roll,handS}=pose;
  // Freeze the running bob at its launch and landing values: only the arc moves the hips.
- const bob=ph=>.049*Math.cos(2*ph-.08);
+ const bob=ph=>.059*Math.cos(2*ph-.08);
  const ballistic=()=>mix(neutral+bob(airborne(a,u))-bob(u<.5?a.phase0:a.phase1),at,air)+(over(fig)?arc(fig,paced(fig,u,a.b.s/a.length))+(a.target.h-tall(fig))*pulse(u,0,.3,.55,1):rise(a)*vaultArc(u));
 
  if(rise(a))y=ballistic();

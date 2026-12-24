@@ -1,6 +1,6 @@
 // Second level, "Le port": warehouses, containers, a building site and the quay, at sunset.
 export const port={
- id:'port',name:'Le port',version:6,start:4.8,medals:[['Or',57],['Argent',63],['Bronze',72]],
+ id:'port',name:'Le port',version:7,start:4.8,medals:[['Or',64],['Argent',70],['Bronze',80]],
  added:[[63.6,9.1],[70.6,1.2],[81.7,4.2],[91.4,8.5],[113.0,4.5],[121.4,6.6],[128.0,2.2],[139.1,0.7],[150.0,1.9],[197.7,14.0],[203.0,9.0],[210.6,10.4],[219.1,3.0],[272.3,11.6],[279.3,3.9],[287.9,4.1],[297.6,1.7]],
  build({roof,ramp,deck,cargo,put,extra}){
   // Warehouses, then a gangway.

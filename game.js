@@ -185,8 +185,8 @@ function step(dt,frame){
  }
  if(end){
   const big={drop:.35,dropflip:1,flip:.75,sideflip:.75,twist:.8,gainer:.8,leap:.8,soft:.6,climb:.1,arm:.1,slide:.1,air:1.25}[end]??.4;const force=['climb','arm','slide','drop'].includes(end)?big:clamp((p.fall||4)/8,1.4)*[1,1.45,.6][p.mark?p.mark>0?2:1:0];
-  audio.land(under(),Math.min(1.3,force));if(force>.7)buzz(force>1?22:14);dip=Math.max(dip,force*calm);
-  life&&life.puff(p.x,p.floor,p.s,end==='climb'?.3:.95);
+  audio.land(under(),Math.min(1.3,force));if(force>.35)buzz(force>1?32:force>.6?20:10);dip=Math.max(dip,force*calm);
+  life&&life.puff(p.x,p.floor,p.s,end==='climb'?.3:.6+.8*force);
  }else if(!p.action&&Math.floor(old/Math.PI)!==Math.floor(p.phase/Math.PI)){audio.step(under(),clamp(p.v/7.1),Math.floor(p.phase/Math.PI)%2?1:-1);if(life&&p.v>3)life.puff(p.x,p.floor,p.s,.25+p.v*.02,Math.sin(p.yaw)*2,Math.cos(p.yaw)*2)}
 }
 // The gesture and the figure of the coming obstacle, drawn above it; it turns gold once the gesture is made.
@@ -202,18 +202,18 @@ function board(){
 let camX=-99,zoom=1,lead0=0,tall=0,hips=0,joy=0,finger=0,fire=0,punch=0,dip=0,rush=0;const sink={x:0,v:0},calm=matchMedia('(prefers-reduced-motion:reduce)').matches?.3:1;const thickness=scene.fog?.density;
 // From the south: the runner on the left third, what comes next on the right.
 function sideView(dt,targetY){
- const a=camera.aspect,wide=clamp((a-.55)/1.15),air=p.action&&aloft(p)?.13+.15*(1-wide):p.action&&['leap','drop','dropflip'].includes(p.action.type)?.07:0;
- zoom=lerp(zoom,1+(p.boost>0?.12:0)+air,exp(2.6,dt));
+ const a=camera.aspect,wide=clamp((a-.55)/1.15),air=p.action&&aloft(p)?.42:p.action&&['leap','drop','dropflip'].includes(p.action.type)?.07:0;
+ zoom=lerp(zoom,1+(p.boost>0?.12:0)+air,exp(aloft(p)?4:2.6,dt));
  // Ablaze the camera comes closer and lower; a figure nudges it in, a landing pushes it down.
  fire=lerp(fire,game.fire?1:0,exp(game.fire?3:5,dt));punch*=Math.exp(-dt*7);
  // A landing or a fall pushes the picture down in proportion to its force, and a damped spring brings it back.
- if(dip){sink.v+=dip*1.9;dip=0}for(let i=0,n=Math.ceil(dt*240),h=dt/n;i<n;i++){sink.v-=(sink.x*170+sink.v*15)*h;sink.x+=sink.v*h}
+ if(dip){sink.v+=dip*4.6;dip=0}for(let i=0,n=Math.ceil(dt*240),h=dt/n;i<n;i++){sink.v-=(sink.x*170+sink.v*15)*h;sink.x+=sink.v*h}
  rush=lerp(rush,clamp((p.v-6)/3.2),exp(2.2,dt));
- const W=(13+wide*10.2)*zoom*(1-.07*fire-.03*punch),view=33+4*rush*calm,D=W/a/2/Math.tan(view/2*Math.PI/180),jump=Math.abs(p.x-camX)>9;
+ const W=(11.2+wide*5)*zoom*(1-.07*fire-.03*punch),view=33+4*rush*calm,D=W/a/2/Math.tan(view/2*Math.PI/180),jump=Math.abs(p.x-camX)>9;
  // The camera has weight too: the runner pulls ahead in a surge and falls back in a stumble, then it catches up; height goes through two easings.
  lead0=lerp(lead0,p.v,exp(1.5,dt));tall=jump?targetY:lerp(tall,targetY,exp(6,dt));
  camX=jump?p.x:lerp(camX,p.x+lead0*.24,exp(4.2,dt));camY=jump?targetY:lerp(camY,tall,exp(6,dt));
- const x=camX+W*.235,y=camY+1.55+(1-wide)*1.2-sink.x;
+ const x=camX+W*.27,y=camY+1.55+(1-wide)*1.2-sink.x;
  if(scene.fog)scene.fog.density=thickness*Math.min(1,15/D);
  camera.fov=view;camera.updateProjectionMatrix();camera.position.set(x-D*(.15+.05*fire),y+D*(.15-.06*fire),D);camera.lookAt(x,y,0);
 }

@@ -11,7 +11,9 @@ export function rollOut(p){
  takeOff(p,a);a.t=part*a.duration;p.fall=0;p.land=0;
 }
 // Speed lost in a landing, for each metre a second of the fall: good timing, only just, perfect.
-const brake=[1.3,2.9,.25];
+const brake=[1.9,3.7,.5];
+// Share of the top speed that the runner holds alone; a surge gives the rest.
+const cruise=.9;
 // Below this speed the runner, still shaken, gets over things without being asked.
 const slowest=3.6;
 function launch(p,act){
@@ -37,7 +39,7 @@ export function travel(p,dt,drive,angle){
  }else{
   const diff=wrap(angle-p.yaw);
   if(drive>.01)p.yaw+=clamp(diff*ease(13*dt),-dt*7.7,dt*7.7);
-  const desired=drive*top*(p.gain??1)*(1-.3*(p.slope||0))*(1-.82*clamp((Math.abs(diff)-.69)/1.8,0,1));
+  const desired=drive*top*(p.boost>0?1:cruise)*(p.gain??1)*(1-.3*(p.slope||0))*(1-.82*clamp((Math.abs(diff)-.69)/1.8,0,1));
   if(p.down){
    // Thrown to the ground: a slide that dies out, a moment to get up, then the first steps.
    const d=p.down;d.t+=dt;p.v=d.t<d.stop?d.v*(1-d.t/d.stop):2.6*clamp((d.t-d.end)/.4+1,0,1);if(d.t>=d.end)p.down=null;
@@ -46,7 +48,7 @@ export function travel(p,dt,drive,angle){
    // Every landing brakes, and how much is a matter of timing: a perfect one runs straight on, a poor one lands heavily.
    const gap=desired-p.v,taking=p.fall&&p.since<.14;
    if(taking){if(p.v>4)p.v-=dt*Math.max(4,Math.min(8,p.fall))*brake[p.mark?p.mark>0?2:1:0]}
-   else p.v+=dt*(gap>0?Math.min(gap*3,p.boost>0?10:7.5):Math.max(gap*(p.gain<.7?4.5:1.1),-16));
+   else p.v+=dt*(gap>0?Math.min(gap*2.3,p.boost>0?9:5.5):Math.max(gap*(p.gain<.7?4.5:1.1),-16));
   }
   if(p.v<.04&&!drive)p.v=0;
   let dx=Math.sin(p.yaw),ds=Math.cos(p.yaw);

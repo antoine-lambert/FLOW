@@ -18,7 +18,7 @@ export const surge={cost:.5,time:1.7};
 export const cost=g=>g.fire?.3:surge.cost;
 export const press={tap:1,bold:2,surge:3,low:4};
 // A drone follows: metres of lead at most, and its speed.
-export const lead=10,chase=level.chase??6.1;
+export const lead=10,chase=level.chase??5.5;
 // In the air after a springboard, the finger is the figure: held, the body folds and turns; released, it opens and only
 // finishes the turn under way. What counts is how upright it is when the roof comes.
 const round0=2*Math.PI,quick=11.4,slow=6.5;
