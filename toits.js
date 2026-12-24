@@ -1,31 +1,31 @@
 // First level, "Les toits": the old quarter, the harbour, then the upper town.
 // Raised decks make the upper way; the roofs below them make the lower one.
 export const toits={
- id:'toits',name:'Les toits',version:13,start:7,chase:5.95,medals:[['Or',66],['Argent',72],['Bronze',81]],
+ id:'toits',name:'Les toits',version:14,start:7,chase:5.95,medals:[['Or',62],['Argent',70],['Bronze',80]],
  // Six springboards, each followed by a clear roof; between them, the usual figures. The harbour lies between these two marks.
  harbour:[152,226],
  build({roof,ramp,spring,deck,cargo,put,extra}){
   // The old quarter: two figures, then the first great leap.
-  roof(-20,34,7,'gravier');put(7,[[16,'wall']]);spring(34,7,8);extra(7,[[-3,4.6,'terrasse'],[7,5.4,'cheminee'],[21,4.8,'clim'],[-9,4.6,'arbre']]);
+  roof(-20,34,7,'gravier');put(7,[[16,'wall']]);spring(34,7,9.2);extra(7,[[-3,4.6,'terrasse'],[7,5.4,'cheminee'],[21,4.8,'clim'],[-9,4.6,'arbre']]);
   roof(42.5,70,3.9,'tuile');put(3.9,[[62.5,'gate']]);extra(3.9,[[52,5.2,'cheminee'],[66,5.2,'cheminee']]);
   roof(73.4,91,4.4,'jardin');put(4.4,[[82.5,'garden']]);extra(4.4,[[78,4.6,'arbre'],[87,4.4,'terrasse']]);
   ramp(91,105,4.4,9.2,'tuile');
-  roof(105,122,9.2,'belvedere');spring(122,9.2,8.6);extra(9.2,[[110,4.6,'terrasse']]);
+  roof(105,122,9.2,'belvedere');spring(122,9.2,9.9);extra(9.2,[[110,4.6,'terrasse']]);
   roof(132,161,4.4,'tuile');put(4.4,[[152,'wall']]);extra(4.4,[[139,5.3,'cheminee'],[146,4.8,'clim'],[157,5.2,'cheminee']]);
   // The harbour: from one stack of containers to the next, above the quay.
-  cargo(164.4,187,2);put(4.8,[[173.5,'garden']]);spring(187,4.8,8.4);
+  cargo(164.4,187,2);put(4.8,[[173.5,'garden']]);spring(187,4.8,9.6);
   cargo(196,220,1);
   cargo(220,238,2);put(4.8,[[230.5,'wall']]);
   // The square: over the deck or under it.
   roof(241.4,281,4.5,'place');deck(251,270,7.2);put(4.5,[[262,'gate']]);put(7.2,[[262.5,'rail']]);extra(4.5,[[246,4.4,'terrasse'],[257,4.8,'palmier'],[275,4.6,'clim']]);
   // The upper town.
   ramp(281,295,4.5,9.4,'tuile');
-  roof(295,315,9.4,'gravier');put(9.4,[[301.5,'bench']]);spring(315,9.4,8.6);extra(9.4,[[308,4.6,'clim']]);
+  roof(295,315,9.4,'gravier');put(9.4,[[301.5,'bench']]);spring(315,9.4,9.9);extra(9.4,[[308,4.6,'clim']]);
   roof(325.5,353,5,'tuile');extra(5,[[333,5.2,'cheminee'],[340,5.2,'cheminee']]);
-  roof(353,376,7.4,'belvedere');put(7.4,[[363.5,'bench']]);spring(376,7.4,8.8);extra(7.4,[[368,4.6,'terrasse']]);
+  roof(353,376,7.4,'belvedere');put(7.4,[[363.5,'bench']]);spring(376,7.4,10.1);extra(7.4,[[368,4.6,'terrasse']]);
   roof(387,416,2.1,'place');put(2.1,[[407,'rail']]);extra(2.1,[[395,4.8,'palmier'],[401,4.4,'terrasse'],[412,4.8,'palmier']]);
   // Up once more, and the last leap down to the finish.
-  ramp(416,431,2.1,7.6,'tuile');roof(431,446,7.6,'tuile');spring(446,7.6,9.4);extra(7.6,[[435,5.2,'cheminee']]);
+  ramp(416,431,2.1,7.6,'tuile');roof(431,446,7.6,'tuile');spring(446,7.6,10.8);extra(7.6,[[435,5.2,'cheminee']]);
   roof(456,500,4.8,'jardin');extra(4.8,[[461,4.8,'arbre'],[484,4.4,'terrasse'],[492,4.8,'arbre']]);
  },
  // Obstacles and edges where the figure is a somersault; everywhere else it is the plain one.

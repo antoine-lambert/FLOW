@@ -2,7 +2,7 @@
 import * as T from './three.module.min.js';
 import {surface} from './city.js';
 import {tail} from './arena.js';
-import {arc,bend,lands,over,paced,pathOf,pick,shown,tall} from './figures.js';
+import {bend,lands,over,paced,pathOf,pick,pushes,shown,tall} from './figures.js';
 const pi=Math.PI, turn=pi*2, sat=x=>Math.max(0,Math.min(x,1));
 const mix=(a,b,t)=>a+(b-a)*t, smooth=x=>sat(x)**2*(3-2*sat(x));
 const pulse=(u,a,b,c,d)=>smooth((u-a)/(b-a))*smooth((d-u)/(d-c));
@@ -48,8 +48,8 @@ export function takeOff(p,a){
  if((touchdown%2===0?1:-1)!==lead)touchdown++;
  // On a wall beside the run, the feet keep their order: one after the other, up to the landing.
  if(a.steps){touchdown=support+a.steps.length+1;a.feet=a.steps.map((u,i)=>[u,support+1+i])}
- a.phase1=touchdown*pi-(rise(a)?.5:.365);
- a.rate=turn/p.stride;
+ a.phase1=touchdown*pi-(flights.includes(a.type)?.5:.365);
+ a.rate=turn/p.stride;throwing(a);
  if(a.type==='drop'){
   const distance=.46*a.exit/6.95;
   a.recover={side:-lead,x:a.tx-a.dx*distance-a.ds*lead*.12,
@@ -94,30 +94,39 @@ function track(keys,t){
  };
  return mix(a[1],b[1],smooth(x))+h*x*(1-x)*((1-x)*slope(keys[i-1],a,b)-x*slope(a,b,keys[i+2]));
 }
-// Unit height of the kong and speed vaults: a short push on the ground, then a single ballistic arc that is
-// still falling at touchdown. fallSpeed hands that velocity to the landing.
-const thrust=.1,launchV=1/(thrust/2+(1-thrust)**2/(4*(1-thrust/2)));
-const fallG=2*launchV*(1-thrust/2)/(1-thrust)**2;
-const vaultArc=u=>u<thrust?launchV*u*u/(2*thrust):launchV*(u-thrust/2)-fallG*(u-thrust)**2/2;
-// Height added to the hips by each jump, or 0 when it does not end in a fall.
-export function rise(a){
- switch(a.type){
- case 'leap':return a.lift;
- case 'kong':return .66;
- case 'pop':return a.target.h-.6;
- case 'speed':return .74;
- case 'lazy':return .935;
- 
- case 'step':return a.target.h-.16;
- case 'dash':return Math.max(.03,a.target.h-.6);
- 
- case 'jump':case 'precision':return a.type==='jump'?.78: .57+.17*a.pace;
- case 'flip':case 'sideflip':case 'twist':case 'gainer':return 1.86*a.duration**2+(a.type==='flip'&&a.b.type==='flip'&&a.target.h>.9?.22:0);
+// One weight for every flight, whatever the move: the body is thrown up by a leg, hangs for a moment, then falls much harder
+// than it rose. What a hand or a foot gives on the way is added to it: [from, to, metres a second], in the time of the figure.
+const rising=15,falling=26,shove=.075,rate=240;
+// Longer flights than this do not go higher: a slow runner would soar.
+const longest=.8;
+// Heights above the take-off, "rate" times a second.
+export function throwUp(kick,time,{pushes=[],when=u=>u,light=1}={}){
+ const y=[0];let h=0,v=0,w=when(0);
+ for(let i=1;i<=time*rate+1;i++){
+  v+=((i-.5)/rate<shove?kick/shove:-light*mix(rising,falling,smooth((1-v)/2)))/rate;
+  // The arms give first, then push.
+  const n=pushes.length&&when(Math.min(1,i/rate/time));for(const [a,b,s] of pushes){const x=((n+w)/2-a)/(b-a);if(x>0&&x<1)v+=s*12*x*x*(1-x)*(n-w)/(b-a)}w=n;
+  h+=v/rate;y.push(h);
  }
- return 0;
+ return y;
 }
-// Height of a thrown body above its take-off: a short push, then gravity alone.
-export const gravity=11.4;const shove=.08;
+const heightAt=(y,t)=>{const n=Math.max(0,Math.min(y.length-1.001,t*rate)),i=Math.floor(n);return mix(y[i],y[i+1],n-i)};
+export const height=(a,t)=>heightAt(a.path,t);
+// The throw that lands "end" metres higher after that time.
+function aim(time,end,how){
+ let a=-4,b=24;for(let i=0;i<26;i++){const m=(a+b)/2;if(heightAt(throwUp(m,time,how),time)>end)b=m;else a=m}
+ return throwUp(b,time,how);
+}
+// Time of a fall from a height, after a small jump.
+export const fallTime=(h,hop=.15)=>shove/2+Math.sqrt(2*hop/rising)+Math.sqrt(2*(h+hop)/falling);
+const flights=['leap','kong','pop','speed','lazy','step','dash','jump','precision','flip','sideflip','twist','gainer'],downs=['soft','dropflip','drop'];
+// Share of the drop spent falling, before the shoulder roll.
+export const tumble=.54;
+function throwing(a){
+ const T=a.duration,fig=shown(a);
+ if(flights.includes(a.type))a.path=aim(T,a.fall||0,{pushes:pushes(fig),when:u=>paced(fig,u,a.b.s/a.length),light:Math.min(a.under?.25:1,a.type==='pop'?1:(longest/T)**2)});
+ else if(downs.includes(a.type))a.path=aim(a.type==='drop'?T*tumble:T,.06-a.b.h);
+}
 // Along a wall: a jump, a push of the foot at each step, the same gravity between them. The pushes are shared so that the
 // body comes down exactly on the roof that waits.
 const pull=10.6,pushTime=n=>n>2?.13:.16;
@@ -129,23 +138,14 @@ export function hop(a,t){
  const v=a.first*a.kick;let y=t<shove?v*t*t/2/shove:v*(t-shove/2)-pull*(t-shove)**2/2;
  for(const u of a.steps){const s=t-u*a.duration+a.span/2;y+=a.kick*(s<=0?0:s<a.span?s*s/2/a.span:s-a.span/2)}return y;
 }
-export const flight=(a,t)=>t<shove?a.lift*t*t/2/shove:a.lift*(t-shove/2)-gravity*(t-shove)**2/2;
-// Leaving a platform on the feet: hop up, then one fall down to the lower ground.
-const hopOf=a=>a.type==='dropflip'?.5*a.duration*4.4:.16;
-const sail=(a,u)=>.87+hopOf(a)*u-(a.b.h-.06+hopOf(a))*u*u;
-export const fallSpeed=a=>a.type==='air'?9:a.steps?Math.max(2.5,(hop(a,a.duration-.01)-hop(a,a.duration))/.01):['soft','dropflip'].includes(a.type)?(2*(a.b.h-.06)+hopOf(a))/a.duration:
- (rise(a)*(fallG*(1-thrust)-launchV)-(a.fall||0)/.94)/a.duration;
+export const fallSpeed=a=>a.steps?Math.max(2.5,(hop(a,a.duration-.01)-hop(a,a.duration))/.01):a.path&&a.type!=='drop'?(height(a,a.duration-.01)-height(a,a.duration))/.01:-(a.fall||0)/a.duration;
 // Hip height above the ground through the roll, and its even rotation.
-const rollPath=[[-.1,1.45],[0,.93],[.05,.75],[.11,.635],[.18,.585],[.26,.597],[.36,.575],[.46,.543],[.54,.4],[.6,.27],[.66,.185],[.71,.185],[.77,.25],[.87,.41],[1,.58]];
+const rollPath=[[-.1,1.9],[0,.93],[.035,.74],[.08,.63],[.16,.585],[.26,.597],[.36,.575],[.46,.543],[.54,.4],[.6,.27],[.66,.185],[.71,.185],[.77,.25],[.87,.41],[1,.58]];
 // The runner leaves the roll still crouched and finishes rising in stride.
 export const rollExit=.2;
-// Share of the drop spent falling, before the shoulder roll.
-const tumble=.54;
 const turnOver=[[0,0],[.1,.05],[.25,.2],[.45,.43],[.65,.66],[.82,.87],[.94,.98],[1,1]];
 // Head first, the body has already tipped over when its hands meet the ground.
 const plunge=[[0,0],[.15,.12],[.35,.5],[.54,1.05],[.6,1.3],[.72,2]];
-// Standing jumps used to leave the ground at full speed within one tick.
-export const spring=u=>4*u*(1-u)-(u<.28?4*u*(1-u/.28)**2:0);
 // Quick turn while tucked, already open when the ground comes back.
 const snap=[[0,0],[.1,.03],[.24,.15],[.4,.41],[.58,.75],[.73,.93],[.87,.99],[1,1]];
 export function motion(a,u,neutral,pose){
@@ -154,9 +154,9 @@ export function motion(a,u,neutral,pose){
  let {y,lean,gaze,tilt,twist,spin,grip,tuck,w,roll,handS}=pose;
  // Freeze the running bob at its launch and landing values: only the arc moves the hips.
  const bob=ph=>.059*Math.cos(2*ph-.08);
- const ballistic=()=>mix(neutral+bob(airborne(a,u))-bob(u<.5?a.phase0:a.phase1),at,air)+(over(fig)?arc(fig,paced(fig,u,a.b.s/a.length))+(a.target.h-tall(fig))*pulse(u,0,.3,.55,1):rise(a)*vaultArc(u));
+ const ballistic=()=>mix(neutral+bob(airborne(a,u))-bob(u<.5?a.phase0:a.phase1),at,air)+height(a,u*a.duration)+(over(fig)?(a.target.h-tall(fig))*pulse(u,0,.3,.55,1):0);
 
- if(rise(a))y=ballistic();
+ if(flights.includes(type))y=ballistic();
  let aside=0;
  if(a.steps){
   // Out to the wall for the first step, back over the line for the landing; the body leans away from the wall, on its feet.
@@ -165,21 +165,21 @@ export function motion(a,u,neutral,pose){
   return {y,lean:lean-.05*on,gaze,tilt,twist,spin,grip:0,tuck:0,w,handS,roll,aside};
  }
  // A landing higher or lower than the launch.
- if(a.fall)y+=a.fall*(u<.12?u*u/.2256:(u-.06)/.94);
+ if(a.fall&&!a.path)y+=a.fall*(u<.12?u*u/.2256:(u-.06)/.94);
  if(type==='jump'||type==='leap'||type==='precision'){
   lean+=air*(-.126+.21*Math.sin(u*pi));
   twist=(type!=='precision'?-.35*k*Math.cos(pi*u):.07*k)*air;
  }else if(type==='air'){
   // The finger turns the body (see whirl in course.js); the path does not depend on it.
-  w=pulse(u,0,.1/a.duration,.94,1);tuck=a.tuck;y=b.y+flight(a,u*a.duration)+mix(neutral-b.y,.96,w);
-  spin=-a.turn;if(a.vrille)twist=k*a.turn;lean=mix(lean,-.2-(.55+.14*Math.sin(a.turn))*tuck+.12*Math.sin(u*a.duration*4.1)*(1-tuck),w);gaze=mix(gaze,.1-.45*tuck,w);
+  w=pulse(u,0,.1/a.duration,.94,1);tuck=a.tuck;y=b.y+height(a,u*a.duration)+mix(neutral-b.y,.96,w);
+  spin=-a.turn;const s=u*a.duration;lean=mix(lean,-.24-(a.pike?.95:.76)*tuck+.32*(1-smooth((s-.16)/.3))*(1-tuck)-.12*smooth((s-.7)/.5)*(1-tuck),w);gaze=mix(gaze,.3*(1-smooth((s-.2)/.3))-.32-.4*tuck,w);
  }else if(type==='gainer'){
   // Backward rotation while still travelling forward: one leg kicks it off.
   spin=turn*track(snap,u);tuck=pulse(u,.14,.33,.54,.8);
   lean+=.3*pulse(u,.02,.16,.3,.5)-.2*tuck;gaze+=.35*pulse(u,.3,.6,.75,.95);
  }else if(type==='soft'||type==='dropflip'){
   const still=neutral+bob(airborne(a,u))-bob(u<.5?a.phase0:a.phase1);
-  y=b.y+sail(a,u)+mix(still-b.y-.87,still-b.y-.93,smooth((u-.4)/.2))*(1-pulse(u,0,.3,.6,1));
+  y=b.y+.87+height(a,u*a.duration)+mix(still-b.y-.87,still-b.y-.93,smooth((u-.4)/.2))*(1-pulse(u,0,.3,.6,1));
   w=pulse(u,0,.2,.8,1);
   if(type==='soft'){tuck=pulse(u,.08,.34,.5,.8);lean=mix(lean,-.3,w)}
   else {spin=-turn*track(snap,u);tuck=pulse(u,.12,.34,.55,.8);lean-=.3*tuck;if(a.vrille)twist=k*turn*track(snap,sat((u-.05)/.9))}
@@ -192,9 +192,8 @@ export function motion(a,u,neutral,pose){
   lean+=.16*air;
  }else if(type==='drop'){
   // Shoulder roll with an explicit low contact and recovery through one leg.
-  const fall=sat(u/tumble),hop=.3;
   roll=sat((u-tumble)/(1-tumble));tuck=pulse(roll,0,.175,.633,.96);
-  const path=roll?b.y-b.h+track(rollPath,roll):b.y+.87+hop*fall-(b.h-.06+hop)*fall*fall;
+  const path=roll?b.y-b.h+track(rollPath,roll):b.y+.87+height(a,u*a.duration);
   y=mix(neutral-(roll?b.h+rollExit:0),path,smooth(u/.12)*(1-smooth((roll-.74)/.26)));
   spin=-turn*track(turnOver,roll);if(fig==='dive')spin=mix(-track(plunge,u),spin,smooth(roll/.36));
   tilt=k*(.28*tuck+.59*pulse(roll,.11,.286,.404,.58));
@@ -229,17 +228,17 @@ export function flightLimb(a,u,lead,tuck,values){
   b0=lead?-1.35+.91*out:1.59-1.42*out;d=lead?.77:.52+.38*out;
   f=.21+.71*pulse(u,.36,.63,.74,1);shoe=lead?-.67+.78*release:-1.12;break;
  case 'air':{
-  // Folded while it turns, wide open otherwise, legs reaching for the roof at the end.
-  const reach=smooth((.5-(1-u)*a.duration)/.36)*(1-tuck);
-  h=mix(mix(lead?.62:-.42,1.98,tuck),lead?.86:.2,reach);n=mix(mix(lead?-1.05:-.8,-2.45,tuck),lead?-.62:-.5,reach);
-  b0=mix(mix(lead?1.9:1.35,.92,tuck),.55,reach);d=mix(.22,1.3,tuck)+.25*reach;
-  // Unfolded, the legs keep running on air and the arms wheel against them.
-  {const free=(1-tuck)*(1-reach)*smooth(u*a.duration/.2),c=u*a.duration*8.2+(lead?0:pi);h+=free*(.62*Math.cos(c)-(lead?.45:-.45));n+=free*(.42*Math.sin(c)-.1);b0+=free*.75*Math.sin(c+.6);d+=free*.3*(1+Math.cos(c));}
- // Tucked, the body keeps closing and opening as it turns.
-  {const live=tuck*Math.sin(a.turn+(lead?0:.6));h+=.17*live;n-=.24*live;d+=.2*live}
-  // The push comes first: one leg stretches down to the board, the other knee goes up with the arms.
-  {const push=1-smooth((u*a.duration-.06)/.2);h=mix(h,lead?1.35:-.5,push);n=mix(n,lead?-1.75:-.1,push);b0=mix(b0,lead?1.2:1.7,push);d=mix(d,.6,push)}
- f=mix(mix(1.3,.24,tuck),.95,reach);o=.13;shoe=mix(-.9,-.15,reach);break;}
+  // Thrown up at full length, arms overhead; folded round the shins, or in half with long legs, while it turns; then open and
+  // falling: arms wide to keep the balance, knees soft; the legs reach for the roof at the end.
+  const s=u*a.duration,left=a.duration-s,push=1-smooth((s-.1)/.26),reach=smooth((.34-left)/.26),beat=s*7+(lead?0:pi*.8);
+  h=lead?.62:.16;n=lead?-.85:-.98;b0=lead?1.75:-.95;d=.34;f=.55;o=.15;shoe=lead?-.2:-.7;
+  // A body that falls is never still: the arms draw circles, the legs pedal a little against them.
+  h+=.24*Math.sin(beat+1);n-=.2*(1+Math.cos(beat+1));b0+=.4*Math.sin(beat);f+=.24*Math.cos(beat);d+=.2*Math.cos(beat+.7);
+  h=mix(h,lead?.68:.36,reach);n=mix(n,lead?-.42:-.62,reach);b0=mix(b0,lead?1.5:-.5,reach);d=mix(d,.4,reach);f=mix(f,.5,reach);shoe=mix(shoe,-.08,reach);
+  h=mix(h,lead?1.32:-.55,push);n=mix(n,lead?-1.7:-.08,push);b0=mix(b0,lead?2.62:2.42,push);d=mix(d,.24,push);f=mix(f,.3,push);shoe=mix(shoe,lead?-.3:-1.15,push);
+  // Folded, it keeps closing and opening a little as it turns.
+  const live=.07*Math.sin(a.turn+(lead?0:.6));
+  h=mix(h,(a.pike?2.12:2.06)+live,tuck);n=mix(n,a.pike?-.32:-2.5-live,tuck);b0=mix(b0,a.pike?1.75:1.5,tuck);d=mix(d,a.pike?.25:.7,tuck);f=mix(f,.24,tuck);o=mix(o,a.pike?.05:.16,tuck);shoe=mix(shoe,h+n-.5,tuck);break;}
  case 'climb':
   h+=lead?.58*pulse(u,.05,.22,.33,.49):.22*pulse(u,.16,.33,.48,.54);
   n+=lead?.48*pulse(u,.05,.22,.33,.49):0;

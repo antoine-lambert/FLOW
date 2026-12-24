@@ -48,7 +48,7 @@ export function travel(p,dt,drive,angle){
    // Every landing brakes, and how much is a matter of timing: a perfect one runs straight on, a poor one lands heavily.
    const gap=desired-p.v,taking=p.fall&&p.since<.14;
    if(taking){if(p.v>4)p.v-=dt*Math.max(4,Math.min(8,p.fall))*brake[p.mark?p.mark>0?2:1:0]}
-   else p.v+=dt*(gap>0?Math.min(gap*2.3,p.boost>0?9:5.5):Math.max(gap*(p.gain<.7?4.5:1.1),-16));
+   else p.v+=dt*(gap>0?p.boost>0?Math.min(gap*3.6,14):Math.min(gap*2.3,5.5):Math.max(gap*(p.gain<.7?4.5:1.1),-16));
   }
   if(p.v<.04&&!drive)p.v=0;
   let dx=Math.sin(p.yaw),ds=Math.cos(p.yaw);

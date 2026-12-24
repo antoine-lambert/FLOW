@@ -1,7 +1,7 @@
 // Rules of the game, without any display: timing, flow and the timed race.
 // Everything here depends only on its inputs, so a recorded run can be replayed exactly.
 import {rollOut,spawn,travel} from './control.js';
-import {daring,wrap} from './arena.js';
+import {clamp,daring,wrap} from './arena.js';
 import {scan,above,roofed} from './city.js';
 import {marks,saltos,level} from './niveau.js';
 export const {version,medals}=level;
@@ -12,8 +12,9 @@ export const gates=marks;
 export const early=.2,late=.13;const exact=.09;
 // A gesture made in the last moments of a move counts at the landing.
 const keep=.16;
-// Surge: spends half the gauge on a burst of speed, during which the runner jumps further.
-export const surge={cost:.5,time:1.7};
+// Surge: spends half the gauge on a burst of speed, during which the runner jumps further. Everything comes faster; a perfect
+// gesture makes it last longer, a clumsy one breaks it.
+export const surge={cost:.5,time:1.7,more:.5};
 // A full gauge sets the runner ablaze until the first mistake, or until the gauge is spent: faster, with cheaper surges.
 export const cost=g=>g.fire?.3:surge.cost;
 export const press={tap:1,bold:2,surge:3,low:4};
@@ -21,21 +22,23 @@ export const press={tap:1,bold:2,surge:3,low:4};
 export const lead=10,chase=level.chase??5.5;
 // In the air after a springboard, the finger is the figure: held, the body folds and turns; released, it opens and only
 // finishes the turn under way. What counts is how upright it is when the roof comes.
-const round0=2*Math.PI,quick=11.4,slow=6.5;
+const round0=2*Math.PI,quick=14.5,slow=4.2;
+// Let go, it stays folded until the end of the turn is near; then it opens, and the longer the body, the slower it turns.
+const folded=rest=>clamp((rest-1)/1.7,0,1),easy=rest=>Math.max(1.3,Math.min(slow,6*rest))+(quick-slow)*folded(rest);
 export const aloft=p=>p.action?.type==='air'?p.action:null;
 function whirl(a,dt,hold,out){
  a.held=hold?a.held+dt:0;const on=a.held>.06&&a.t>.05,part=a.turn%round0,whole=Math.floor(a.turn/round0+1e-6);
- a.tuck+=((on?1:0)-a.tuck)*(1-Math.exp(-dt*(on?15:11)));
- if(on)a.rate+=Math.min(quick-a.rate,75*dt);
+ a.tuck+=((on?1:part<.8?0:folded(round0-part))-a.tuck)*(1-Math.exp(-dt*15));
+ if(on)a.rate+=Math.min(quick-a.rate,90*dt);
  else if(part<1e-4)a.rate=0;
  // Hardly started: let it come back instead of going all the way round.
  else if(part<.8){a.rate=0;a.turn=Math.max(whole*round0,a.turn-6*dt);return}
- else a.rate+=Math.max(slow-a.rate,-60*dt);
+ else a.rate+=clamp(easy(round0-part)-a.rate,-90*dt,90*dt);
  a.turn+=a.rate*dt;if(!on&&a.turn>=(whole+1)*round0){a.turn=(whole+1)*round0;a.rate=0}
  const n=Math.floor(a.turn/round0+.12);if(n>(a.count||0)){a.count=n;out.turned=n}
 }
 // Seconds needed to finish the turn under way once released.
-export const unwind=a=>{const part=a.turn%round0;return part<.8?0:(round0-part)/slow};
+export const unwind=a=>{const part=a.turn%round0;let rest=part<.8?0:round0-part,t=0;while(rest>.02){rest-=easy(rest)/60;t+=1/60}return t};
 function touch(g,a,out){
  const p=g.p,part=a.turn%round0,off=Math.min(part,round0-part),n=Math.round(a.turn/round0),rolled=a.dive!==undefined;
  g.order=null;out.air={turns:n,rolled,off};p.mark=off<.25?1:off>.6?-1:0;
@@ -123,8 +126,8 @@ function settle(g,grade,type){
  const bold=g.p.bold||g.p.up;g.p.bold=g.p.up=g.p.low=false;if(bold&&(grade==='parfait'||grade==='bien'))g.bolds++;
  const again=g.recent.includes(type);g.recent=[type,...g.recent].slice(0,3);
  if(grade==='parfait'||grade==='bien'){
-  const top=grade==='parfait';g.combo++;g.most=Math.max(g.most,g.combo);if(top)g.exact++;
-  g.p.action.top=top;g.flow=Math.min(1,g.flow+(top?.24:g.p.rough?.05:.12)*(again?.8:1));g.kick=top?1:g.p.rough?0:.4
+  const top=grade==='parfait';g.combo++;if(g.p.boost>0)g.p.boost=top?Math.min(surge.time,g.p.boost+surge.more):g.p.rough?g.p.boost*.4:g.p.boost;g.most=Math.max(g.most,g.combo);if(top)g.exact++;
+  g.p.action.top=top;g.flow=Math.min(1,g.flow+(top?.24:g.p.rough?.05:.13)*(again?.8:1));g.kick=top?1:g.p.rough?0:.4
  }else blunder(g);
 }
 export function tick(g,dt,drive,dir,pressed){
@@ -136,14 +139,14 @@ export function tick(g,dt,drive,dir,pressed){
  else {if(kind&&kind!==press.surge)command(g,kind,age)}
  g.rest+=dt;g.sore-=dt;if(p.stagger&&(p.stagger+=dt)>1)p.stagger=0;serve(g,dt,out);
  // Flow lifts the top speed; a stumble or a move without timing costs some of it.
- p.gain=1+.07*g.flow+(g.fire?.03:0)+.09*g.kick+(p.boost>0?.27:0)-(g.trip>0?.36:0);
+ p.gain=1+.09*g.flow+(g.fire?.05:0)+.11*g.kick+(p.boost>0?.3:0)-(g.trip>0?.36:0);
  const flying=aloft(p);if(flying)whirl(flying,dt,hold,out);
  const e=travel(p,dt,drive,dir);Object.assign(out,e);
  if(e.begin==='air')g.order=null;else if(e.end==='air')touch(g,flying,out);
  {
   const a=p.action;
   if(a?.miss&&!a.judged){settle(g,null,a.name??a.type);g.order=null;out.missed=true}
-  else if(e.begin&&a&&!a.judged&&g.order?.set){out.grade=g.order.grade;settle(g,out.grade,e.begin);g.order=null}
+  else if(e.begin&&a&&!a.judged&&g.order?.set){out.grade=g.order.grade;const had=p.boost;settle(g,out.grade,e.begin);out.longer=p.boost>had;g.order=null}
   if(e.end){
    if(g.fault){p.boost=0;p.since=p.since||0;if(g.fault>1)tumble(g,e.end);else{g.trip=.85;p.stagger=1e-3}out.trip=g.fault}
    g.fault=false;

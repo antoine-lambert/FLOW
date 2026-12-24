@@ -3,7 +3,8 @@ import {makeWorld} from './world.js';
 import {airs,level,levels,following} from './niveau.js';
 import {makeDrone} from './drone.js';
 import {early,late,aloft,unwind,cost,start,tick,ahead as nextMove,opening,press as moves,surge,round,pack,ghostOf,gates,medals,clock,version} from './course.js';
-import {flight} from './motion.js';
+import {height} from './motion.js';
+import {shown,slaps} from './figures.js';
 import {pictos} from './pictos.js';
 import {makeEffects} from './effets.js';
 import {makeSound,groundAt} from './son.js';
@@ -99,11 +100,11 @@ function teach(){
  if(say)$('tip').textContent=say;$('tip').style.opacity=say?1:0;
 }
 function learn(n){learnt|=[0,1,2,8,4,16,32][n];try{localStorage.setItem(lessonSlot,learnt)}catch{}}
-function praise(grade){
+function praise(grade,longer){
  const o=$('grade'),n=game.combo+(p.action?0:1);audio.grade(grade,n-1);buzz(grade==='parfait'?18:grade==='bien'?8:[35,30,45]);
  // A mistake is seen, not written.
  if(grade!=='parfait')return;
- o.textContent='PARFAIT'+(n>1?' ×'+n:'');o.classList.remove('on');void o.offsetWidth;o.classList.add('on');
+ o.textContent='PARFAIT'+(n>1?' ×'+n:'')+(longer?'\nÉLAN PROLONGÉ':'');o.classList.remove('on');void o.offsetWidth;o.classList.add('on');
 }
 function finish(){
  const time=game.race.t,old=best?.time,won=medals.find(m=>time<=m[1]),record0=!old||time<old;
@@ -165,7 +166,7 @@ function step(dt,frame){
  const old=p.phase;
  const hold=frame?finger=holding():finger;
  if(frame&&!game.race.done&&p.started)record.push(pack(frame.steps,frame.delta,drive,dir,pressed|hold));
- const {begin,end,grade,gate,finish:over,trip,surge:burst,caught,missed,order,fire:blaze,turned,air}=tick(game,dt,drive,dir,(frame?pressed:0)|hold);if(frame){pressed=queued;queued=0}
+ const {begin,end,grade,gate,finish:over,trip,surge:burst,caught,missed,order,fire:blaze,turned,air,longer}=tick(game,dt,drive,dir,(frame?pressed:0)|hold);if(frame){pressed=queued;queued=0}
  if(turned){audio.turn(turned);buzz(12+6*turned);punch=Math.max(punch,.45*calm);effects.burst(p.x,hips,-p.s,.3+.25*turned);const o=$('turns');o.textContent=turned;o.style.color=['#fff','#ffd75a','#ff7ab8'][Math.min(turned,3)-1];o.classList.remove('on');void o.offsetWidth;o.classList.add('on')}
  if(air){
   $('turns').classList.remove('on');dip=Math.max(dip,(air.rolled?.7:1.5)*calm);effects.burst(p.x,p.floor+.3,-p.s,.6+.4*air.turns);life&&life.puff(p.x,p.floor,p.s,1.3);
@@ -173,12 +174,13 @@ function step(dt,frame){
  }
  if(blaze){audio.fire(blaze>0);document.body.classList.toggle('hot',blaze>0);if(blaze>0){buzz([25,40,25,40,60]);punch=calm;effects.burst(p.x,p.floor+1,-p.s,1.6);const o=$('blaze');o.classList.remove('on');void o.offsetWidth;o.classList.add('on')}}
  if(order)audio.pick();if(missed)praise('rate');if(caught){audio.trip();buzz([60,40,90]);const ended=game;setTimeout(()=>{if(game===ended)lost()},750)}
- if(burst){audio.surge();buzz(30);learn(3);}
+ if(burst){audio.surge();buzz([18,25,40]);learn(3);punch=calm;effects.burst(p.x-.4,p.floor+.4,-p.s,.8);if(life)for(let i=0;i<3;i++)life.puff(p.x-.3*i,p.floor,p.s,.9,2,0)}
  if(grade==='parfait'||grade==='bien'){const top=grade==='parfait';punch=Math.max(punch,(top?1:.5)*calm);effects.burst(p.x,p.floor+.9,-p.s,top?1:.45)}
- if(grade){praise(grade);if(grade==='parfait'||grade==='bien')learn(lastMove)}
+ if(grade){praise(grade,longer);if(grade==='parfait'||grade==='bien')learn(lastMove)}
  if(trip){dip=Math.max(dip,(trip>1?1.7:.9)*calm);trip>1?audio.crash(under()):audio.trip();buzz(trip>1?[90,40,60]:40);if(trip>1&&life)for(let i=0;i<4;i++)life.puff(p.x+i*.5,p.floor,p.s,1,1.5,0)}
- // Each step on a wall: dust, and a tap in the hand.
+ // Each step on a wall, each palm on an obstacle: dust, a tap in the hand, and the picture gives a little.
  if(p.action?.steps)for(const u of p.action.steps){const at=u*p.action.duration;if(p.action.t>=at&&p.action.t-dt<at){buzz(12);life&&life.puff(p.x,hips-.75,p.s+.75,.55,1.5,-1)}}
+ else if(p.action?.path&&!p.action.botch)for(const u of slaps(shown(p.action)).filter((v,i)=>!(i%2))){const a=p.action,at=u*a.duration;if(a.t>=at&&a.t-dt<at){buzz(14);dip=Math.max(dip,.22*calm);life&&life.puff(a.x+a.dx*a.b.s,a.b.y+a.target.h,p.s,.4,1,0)}}
  if(p.down&&p.down.t<p.down.stop&&life&&Math.floor(p.down.t*14)!==Math.floor((p.down.t-dt)*14))life.puff(p.x,p.floor,p.s,.6,1,0);
  if(gate&&!over){audio.gate(gate);const d=best&&game.race.t-best.splits[gate-1];$('split').textContent=gate+' / '+gates.length+(best?'  '+(d<-.005?'−':'+')+Math.abs(d).toFixed(2).replace('.',','):'');$('split').style.color=best?d<.005?'#8df0a8':'#ff9d85':'#ffbe80'}
  if(over){const ended=game;setTimeout(()=>{if(game===ended)finish()},650)}
@@ -205,13 +207,13 @@ let camX=-99,zoom=1,lead0=0,tall=0,facing=0,hips=0,joy=0,finger=0,fire=0,punch=0
 // From the south: the runner on the left third, what comes next on the right.
 function sideView(dt,targetY){
  const a=camera.aspect,wide=clamp((a-.55)/1.15),air=p.action&&aloft(p)?.42:p.action&&['leap','drop','dropflip'].includes(p.action.type)?.07:0;
- zoom=lerp(zoom,1+(p.boost>0?.12:0)+air,exp(aloft(p)?4:2.6,dt));
+ zoom=lerp(zoom,1+(p.boost>0?.17:0)+air,exp(aloft(p)?4:2.6,dt));
  // Ablaze the camera comes closer and lower; a figure nudges it in, a landing pushes it down.
  fire=lerp(fire,game.fire?1:0,exp(game.fire?3:5,dt));punch*=Math.exp(-dt*7);
  // A landing or a fall pushes the picture down in proportion to its force, and a damped spring brings it back.
  if(dip){sink.v+=dip*4.6;dip=0}for(let i=0,n=Math.ceil(dt*240),h=dt/n;i<n;i++){sink.v-=(sink.x*170+sink.v*15)*h;sink.x+=sink.v*h}
- rush=lerp(rush,clamp((p.v-6)/3.2),exp(2.2,dt));
- const W=(11.2+wide*5)*zoom*(1-.07*fire-.03*punch),view=33+4*rush*calm,D=W/a/2/Math.tan(view/2*Math.PI/180),jump=Math.abs(p.x-camX)>9;
+ rush=lerp(rush,clamp((p.v-6)/4),exp(p.boost>0?4:2.2,dt));
+ const W=(11.2+wide*5)*zoom*(1-.07*fire-.03*punch),view=33+7*rush*calm,D=W/a/2/Math.tan(view/2*Math.PI/180),jump=Math.abs(p.x-camX)>9;
  // The camera has weight too: the runner pulls ahead in a surge and falls back in a stumble, then it catches up; height goes through two easings.
  lead0=lerp(lead0,p.v,exp(1.5,dt));tall=jump?targetY:lerp(tall,targetY,exp(6,dt));
  camX=jump?p.x:lerp(camX,p.x+lead0*.24,exp(4.2,dt));camY=jump?targetY:lerp(camY,tall,exp(6,dt));
@@ -226,7 +228,7 @@ function draw(dt){
  let targetY=p.floor;
  if(aloft(p)){
   // Both the body and the roof below stay in the picture.
-  const a=p.action,k=ease(a.t/.5),feet=a.b.y+flight(a,a.t);targetY=lerp(a.b.y,a.land+(feet-a.land)*.56,k);
+  const a=p.action,k=ease(a.t/.5),feet=a.b.y+height(a,a.t);targetY=lerp(a.b.y,a.land+(feet-a.land)*.56,k);
  }else if(p.action){
   const b=p.action.b,k=clamp(p.action.t/p.action.duration);
   if(b.type==='climb')targetY=p.action.sag?p.action.land:b.y+b.h*ease(k*1.25);
@@ -249,7 +251,7 @@ function draw(dt){
   joy-=dt;crowd.update(p,t,dt,camera,Math.max(fire,joy>0?1:0));drone.update(p,game.hunter,t,dt,game.race.caught);
   light.time.value=t;if(life.update(p,t,dt,camera))audio.wings();
   castHero(p.x,y,-p.s);if(Math.abs(camera.position.x+3-shadowAt)>8)stillShadows(camera.position.x+3+Math.min(6,p.v),false);
-  image?image.render(scene,camera,clamp((p.v-6)/1.95)*(p.boost>0?.52:.36)+.1*fire,{fire,punch,beat:audio.pulse**2,time:t%60}):renderer.render(scene,camera);board();
+  image?image.render(scene,camera,clamp((p.v-6)/1.95)*(p.boost>0?.62:.36)+.1*fire,{fire,punch,beat:audio.pulse**2,time:t%60}):renderer.render(scene,camera);board();
 }
 reset();
 let last=performance.now(),frames=0,total=0,before=0,prior=0,settled=false;

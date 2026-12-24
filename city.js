@@ -1,6 +1,6 @@
 // Moving through stacked floors: what lies ahead, and which move answers it.
 import {topOf,airs} from './niveau.js';
-import {flight,gravity,hops} from './motion.js';
+import {fallTime,hops,throwUp,tumble} from './motion.js';
 import {objects,inside,ray,plan,daring,reachOf,climbReach,clamp,limit,tallest,top as pace0} from './arena.js';
 const supports=objects.filter(o=>o.kind==='tower'),sides=objects.filter(o=>o.kind==='side').sort((a,b)=>a.x-b.x),ledges=objects.filter(o=>o.kind==='ledge');
 // Height of the floor under a point, for someone standing at height f.
@@ -120,8 +120,8 @@ export function free(p,kind,dx,ds){
  const L=Math.min(v*(low?.62:.6)*.98,hit?(hit.lip??hit.a-(hit.b.kind==='tower'?.75:.4))-.18:9),x=p.x+dx*L,s=p.s+ds*L;
  let land=f;for(let d=.2;d<=L+.1;d+=.2)land=surface(p.x+dx*Math.min(d,L),p.s+ds*Math.min(d,L),land);
  if(L<1.2||low&&Math.abs(land-f)>.15)return null;
- const duration=L/v/.98,under=[0,.5,1].some(k=>roofed(p.x+dx*L*k,p.s,f)),lift=under?.2:Math.max(.42,.72*(duration/.6)**2);
- return {type:low?'slide':'leap',name:kind,judged:true,target:{id:-1,kind:'none',x,s,w:1,d:1,h:0},entry:v,exit:v*.96,pace:clamp(v/pace0,0,1),x:p.x,s:p.s,dx,ds,yaw:p.yaw,from:p.yaw,side:Math.floor(p.x)%2?1:-1,tx:x,ts:s,length:L,duration,t:0,land,fall:land-f,lift,b:{y:f,h:0,s:L/2,type:low?'slide':'leap'}};
+ const duration=L/v/.98,under=[0,.5,1].some(k=>roofed(p.x+dx*L*k,p.s,f));
+ return {type:low?'slide':'leap',name:kind,judged:true,target:{id:-1,kind:'none',x,s,w:1,d:1,h:0},entry:v,exit:v*.96,pace:clamp(v/pace0,0,1),x:p.x,s:p.s,dx,ds,yaw:p.yaw,from:p.yaw,side:Math.floor(p.x)%2?1:-1,tx:x,ts:s,length:L,duration,t:0,land,fall:land-f,under,b:{y:f,h:0,s:L/2,type:low?'slide':'leap'}};
 }
 // No jump at all in front of a gap: the runner falls short and catches the other edge with the hands.
 export function hang(p,hit,dx,ds){
@@ -140,11 +140,11 @@ export function choose(p,hit,dx,ds){
  const f=p.floor,v=p.v,pace=clamp(v/pace0,0,1);
  if(hit.air){
   // A thrown body: the springboard sets the height, the run sets the distance, the first roof met is the landing.
-  const lift=hit.lift+(p.boost>0?1:0),far=clamp(v,6.8,9.6),a={type:'air',lift};let t=.4,land=0;
-  for(;t<3;t+=.005){const y=f+flight(a,t);if(gravity*t<lift)continue;land=surface(p.x+dx*far*t,p.s+ds*far*t,y,.1);if(land>0&&y<=land)break}
+  const lift=hit.lift+(p.boost>0?1:0),far=clamp(v*1.08,7.8,10.4),path=throwUp(lift,3),a={type:'air',lift,path};let t=.4,land=0;
+  for(let i=96;i<path.length;i++){const y=f+path[i];t=i/240;if(path[i]>=path[i-1])continue;land=surface(p.x+dx*far*t,p.s+ds*far*t,y,.1);if(land>0&&y<=land)break}
   const length=far*t;
-  return {...a,target:hit.b,entry:v,exit:far*.97,pace,x:p.x,s:p.s,dx,ds,yaw:p.yaw,from:p.yaw,side:hit.b.id%2?1:-1,down:true,tx:p.x+dx*length,ts:p.s+ds*length,length,duration:t,t:0,land,
-   turn:0,rate:0,tuck:0,held:0,judged:true,vrille:!!(airs.findIndex(([x])=>Math.abs(x-p.x)<2)%2),b:{y:f,h:f-land,s:hit.a,type:'air',down:true}};
+  return {...a,target:hit.b,entry:v,exit:far*.9,pace,x:p.x,s:p.s,dx,ds,yaw:p.yaw,from:p.yaw,side:hit.b.id%2?1:-1,down:true,tx:p.x+dx*length,ts:p.s+ds*length,length,duration:t,t:0,land,
+   turn:0,rate:0,tuck:0,held:0,judged:true,pike:!!(airs.findIndex(([x])=>Math.abs(x-p.x)<2)%2),b:{y:f,h:f-land,s:hit.a,type:'air',down:true}};
  }
  if(hit.beside){
   // One step after the other on a wall beside the gap. Too slow for that, the runner only reaches the other edge with the hands.
@@ -158,21 +158,21 @@ export function choose(p,hit,dx,ds){
   if(v>=4.2){
    // The run goes on through the air: distance and time follow from speed and height, with one gravity for all.
    const fall=hit.leap?f-hit.land:hit.fall,bold=p.bold&&daring(p,hit),low=fall>1.5;
-   let type=bold?low?'dropflip':'flip':'leap',time=type==='dropflip'?.84*Math.sqrt(fall/2.08):bold?.77:low?.25+.4*Math.sqrt(fall):.65,keep=bold?.95:.97;
-   if(low&&!bold){const far=v*.92*1.2;if(runway(p,dx,ds,length,far,hit.land,1.6)>far-.2){type='drop';time=1.34;keep=.84}}
+   let type=bold?low?'dropflip':'flip':'leap',time=type==='dropflip'?fallTime(fall,.7):bold?.72:low?fallTime(fall,.2):.6,keep=bold?.95:.97;
+   if(low&&!bold){const long=fallTime(fall)/tumble,far=v*.92*(long-.14);if(runway(p,dx,ds,length,far,hit.land,1.6)>far-.2){type='drop';time=long;keep=.84}}
    const mean=v*(1+keep)/2,L=runway(p,dx,ds,length,mean*time,hit.land,.75),duration=Math.max(L/mean,time*.8);
    const a={...common,length:L,tx:p.x+dx*L,ts:p.s+ds*L,type,exit:v*keep,duration};
    if(type==='drop'||type==='dropflip')return {...a,name:type==='dropflip'&&hit.b.id%2?'droptwist':undefined,vrille:type==='dropflip'&&!!(hit.b.id%2),duration:type==='drop'?duration/1.24:duration,b:{y:f,h:fall,s:hit.a,type,down:true}};
-   return {...a,down:false,name:bold?'leapflip':undefined,fall:-fall,lift:Math.max(.42,duration*duration*1.72),b:{y:f,h:0,s:L/2,type:'leap'}};
+   return {...a,down:false,name:bold?'leapflip':undefined,fall:-fall,b:{y:f,h:0,s:L/2,type:'leap'}};
   }
   if(hit.leap){
    const rise=hit.land-f,duration=clamp(length/Math.max(v,3.6),.5,.85);
    if(p.bold&&daring(p,hit))return {...common,type:'flip',name:'leapflip',exit:Math.max(1.7,v*.95),duration:clamp(length/v,.68,.85),fall:rise,b:{y:f,h:0,s:length/2,type:'leap'}};
-   return {...common,type:'leap',exit:Math.max(1.7,v*.97),duration,fall:rise,lift:Math.max(.42,duration*duration*1.32)+Math.max(0,rise)*.45,b:{y:f,h:0,s:length/2,type:'leap'}};
+   return {...common,type:'leap',exit:Math.max(1.7,v*.97),duration,fall:rise,b:{y:f,h:0,s:length/2,type:'leap'}};
   }
   const r=length-hit.a,h=hit.fall,usual=v<4.2||h<1.9||r<2.4?'soft':h>3.3||r>3.6&&hit.b.id%2?'drop':'dropflip',bold=p.bold&&daring(p,hit);
   const type=bold?'dropflip':usual,vrille=bold&&usual==='dropflip';
-  const duration={soft:.72*Math.sqrt((h+.2)/2.28),dropflip:.83*Math.sqrt(h/2.08),drop:1.14*(.46+.54*Math.sqrt(h/2.45))}[type];
+  const duration={soft:fallTime(h),dropflip:fallTime(h,.7),drop:fallTime(h)/tumble/1.24}[type];
   return {...common,type,vrille,name:vrille?'droptwist':undefined,duration,exit:Math.max(1.7,v*{soft:.55,dropflip:.9,drop:.8}[type]),b:{y:f,h,s:hit.a,type,down:true}};
  }
  if(hit.block&&!hit.wall)return null;

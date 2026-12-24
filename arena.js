@@ -16,7 +16,7 @@ export function ray(x,s,dx,ds,b,pad=0){
  return {a,end,axis:tx>tz?'x':'s',b};
 }
 // A move never brakes the run: how long it lasts, and the share of it spent before the obstacle.
-export const beat={kong:[.72,.39],speed:[.67,.375],jump:[.63,.46],dash:[.66,.47],slide:[.76,.5],flip:[.77,.5],sideflip:[.77],gainer:[.75],twist:[.79],pop:[1.05,.37]};
+export const beat={kong:[.66,.42],speed:[.62,.4],jump:[.54,.48],dash:[.56,.5],slide:[.76,.5],flip:[.72,.5],sideflip:[.7],gainer:[.7],twist:[.74],pop:[.86,.38]};
 // Walls higher than a climb: run up, or reached from a first hold. Only in the levels made for them.
 export const tallest=level.tall??2.75;
 export const climbReach=v=>clamp(.267*v+.1,1.5,2.5);
@@ -89,7 +89,7 @@ export function plan(p,hit){
  else point=exact?(exact.a+exact.end)*.5:length/2;
  const entry=p.v,pace=clamp(entry/top,0,1);
  duration*=1+.34*(1-pace);
- duration=Math.max(duration,length/(p.boost>0?9.5:8.2));
+ duration=Math.max(duration,length/(p.boost>0?11:8.2));
  // Somersaults keep the speed of the run instead of hanging in the air.
  if(['flip','sideflip','twist','gainer'].includes(type))duration=clamp(length/entry,b.h>.9?.74:b.h>.4?.7:.64,.78);
  if(beat[type]&&p.v>=4.2)duration=length/entry/.9925;

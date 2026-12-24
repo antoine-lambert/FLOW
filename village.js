@@ -1,6 +1,6 @@
 // Third level, "Le village": a hill village at dawn, where the walls themselves are part of the way.
 export const village={
- id:'village',name:'Le village',version:1,tall:3.7,start:5,medals:[['Or',59],['Argent',64],['Bronze',73]],
+ id:'village',name:'Le village',version:2,tall:3.7,start:5,medals:[['Or',54],['Argent',62],['Bronze',72]],
  build({roof,ramp,spring,put,extra,side,ledge}){
   // A rail, then the first step on a wall.
   roof(-20,30,4.8,'tuile');put(4.8,[[15,'rail']]);extra(4.8,[[-5,4.6,'terrasse'],[5,5.2,'cheminee'],[23,4.6,'arbre']]);
@@ -22,7 +22,7 @@ export const village={
   side(233.3,235.3,10.0,12.6);
   roof(236.6,254,9.9,'tuile');extra(9.9,[[241,5.2,'cheminee'],[249,5.2,'cheminee']]);
   // The tallest, with a cornice halfway, and the great leap from the top of the village.
-  roof(254,277,13.5,'belvedere');ledge(254,12.2);extra(13.5,[[262,4.6,'terrasse']]);spring(277,13.5,8.4);
+  roof(254,277,13.5,'belvedere');ledge(254,12.2);extra(13.5,[[262,4.6,'terrasse']]);spring(277,13.5,9.6);
   roof(287,314,8.8,'tuile');put(8.8,[[303,'wall']]);extra(8.8,[[293,5.2,'cheminee'],[309,5.2,'cheminee']]);
   // Everything once more, faster: the long wall, two short ones, a last tall wall.
   side(314.4,321.8,9.5,15.4,'pignon');

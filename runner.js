@@ -1,9 +1,9 @@
-import {groundSolver,motion,flightLimb,fallSpeed,hop,spring,rise as leap} from './motion.js';
+import {groundSolver,motion,flightLimb,fallSpeed,height,hop} from './motion.js';
 import {joiner} from './raccord.js';
 import {surface as floorAt} from './city.js';
 import {face} from './niveau.js';
 import {tail} from './arena.js';
-import {drawn,figure,high,lower as firstHold,over as crosses,paced,palm,palmAt,share,shown as sketch,step,turned,upon} from './figures.js';
+import {drawn,figure,high,lands,lower as firstHold,over as crosses,paced,palm,palmAt,share,shown as sketch,step,turned,upon} from './figures.js';
 import * as T from './three.module.min.js';
 import {cel} from './cel.js';
 import {makeBody} from './body.js';
@@ -99,7 +99,7 @@ export function athlete(scene){
   const up=n?.sure?Math.max(0,Math.min(SETTLE+.03,SETTLE-left)):0;
   return ready.k*DEEP*ease((.44-left)/(.44-SETTLE))-DRIVE*up*up/2;
  }
- const sway={a:0,v:0,t:0,since:9},flail=new T.Quaternion();
+ const drift={k:0,v:0},urge={k:0,t:0},sway={a:0,v:0,t:0,since:9},flail=new T.Quaternion();
  // Fall forward, by key poses: time (0 to 1 while sliding, then 1 to 2 while getting up), pitch of the body, hips,
  // chest, head, thigh and knee of the leading leg, of the other one, arms, elbows, spread, feet.
  const plunge=[
@@ -141,23 +141,24 @@ export function athlete(scene){
   const wave=Math.sin(phase-.11),travel=phase/(2*PI);
   const land=1-p.land,since=p.fall?p.since:0;
   // With a known fall speed, the legs give way at that speed, then recover.
-  const settled=[.19,.21,.14][p.mark?p.mark>0?2:1:0],load=p.fall?34.14*since*Math.exp(-since/settled):land<.26?ease(land/.26):1-ease((land-.26)/.74);
+  const settled=[.19,.21,.14][p.mark?p.mark>0?2:1:0],fell=p.fall>6?6+.4*(p.fall-6):p.fall,load=p.fall?34.14*since*Math.exp(-since/settled):land<.26?ease(land/.26):1-ease((land-.26)/.74);
   const anticipate=A?A.prep*(1-ease(u/.19)):p.prepare;
-  const given=load*(p.fall?p.fall/34.14:(.085+.08*sprint)*(p.impact??1)),compression=.5*(1-Math.exp(-given/.5)),ask=gather(p,t,v,A),sinking=ask>0?ask*Math.max(0,1-Math.max(0,compression)/.24):ask; // legs already bent by a landing need no other crouch
+  const given=load*(p.fall?fell/34.14:(.085+.08*sprint)*(p.impact??1)),compression=.5*(1-Math.exp(-given/.5)),ask=gather(p,t,v,A),sinking=ask>0?ask*Math.max(0,1-Math.max(0,compression)/.24):ask; // legs already bent by a landing need no other crouch
   const breath=Math.sin(t*2.7+.35),settle=Math.sin(t*.89);
   const runningHeight=mix(.979-.011*Math.cos(2*phase),.948-.059*Math.cos(2*phase-.08),gait);
   let y=base+mix(.983+.003*breath,runningHeight,run)-compression-sinking-(p.crouch||0)-(p.sink||0);
-  const lean0=-.096-.42*(p.slope||0)-.057*run-.157*sprint-compression*1.94-Math.max(0,sinking)*1.1-.068*(p.push||0);
+  // In a surge the whole body leans into the run.
+  urge.k+=((p.boost>0&&!p.down?1:0)-urge.k)*(1-Math.exp(-Math.max(0,Math.min(.05,t-urge.t))*8));urge.t=t;
+  const lean0=-.11*urge.k-.096-.42*(p.slope||0)-.057*run-.157*sprint-compression*1.94-Math.max(0,sinking)*1.1-.068*(p.push||0);
   let lean=lean0,spin=0,tilt=0,twist=0,gaze=-lean*.70+.036,w=0,grip=0,handY=0,handS=0;
-  let tuck=0,roll=0,pull=0,arc=0,aside=0;
+  let tuck=0,roll=0,pull=0,aside=0;
   if(A){
-   arc=spring(u);w=bump(u,0,.22,.71,1);
+   w=bump(u,0,.22,.71,1);
    const rise=b.y+.907;
    y+=b.y-base;
    const neutral=y;
    switch(type){
     case 'precision':case 'jump':case 'leap':
-     y=mix(y,rise,w)+leap(A)*arc;
      lean=mix(lean,-.13-.27*ease((u-.56)/.38),w);twist=.26*dir*w;break;
     case 'climb':
      pull=ease((tail(A,u)-.32)/.39);
@@ -233,7 +234,7 @@ export function athlete(scene){
    toward(chest,mime,1,shown);
   }
   // After a heavy fall the whole body goes down, hands to the ground.
-  const heavy=!A&&!p.down&&p.fall&&since<.5?ease((p.fall-6.6)/1.6)*ease(since/.07)*ease((.5-since)/.2):0;if(heavy)figure('land',since*2,past?-past.driving:1,brace);
+  const heavy=!A&&!p.down&&p.fall&&since<.5?ease((p.fall-9)/3)*ease(since/.07)*ease((.5-since)/.2):0;if(heavy)figure('land',since*2,past?-past.driving:1,brace);
    toward(pelvis,drawing,0,shows.hips);toward(chest,drawing,1,shows.top);
    if(heavy){toward(pelvis,brace,0,heavy);toward(chest,brace,1,heavy)}
   // Bend at mid-back: the hips carry the lower spine, the ribs turn above it.
@@ -364,9 +365,26 @@ export function athlete(scene){
     chest.quaternion.premultiply(bendQ.setFromAxisAngle(side,loose));head.quaternion.premultiply(bendQ.setFromAxisAngle(side,-loose*.7));
     for(const l of limbs)l.arm.quaternion.premultiply(bendQ.setFromAxisAngle(side,-loose*.8));
    }
+   // The body drops and the arms stay behind: they rise to the sides, the trunk tips, the leg that lands stretches to the ground.
+   // The spring throws them down again at the impact.
+   {
+    const v=A?.path&&!roll&&trip<0?(height(A,A.t+.01)-height(A,A.t))/.01:0,want=type==='air'||fig==='dive'?0:clamp((-v-.2)/3.6)*(type==='drop'?ease((.44-u)/.16):1),front=A&&(lands(fig??'')==='d'?-1:1)*A.driving;
+    for(let n=Math.ceil(h*240),i=0;i<n;i++){drift.v+=((want-drift.k)*620-drift.v*36)*h/n;drift.k+=drift.v*h/n}
+    const k=drift.k;
+    if(Math.abs(k)>.004){
+     chest.quaternion.premultiply(bendQ.setFromAxisAngle(side,-.17*k));head.quaternion.premultiply(bendQ.setFromAxisAngle(side,-.12*k));
+     for(const l of limbs){
+      if(k>0){const own=l.side!==front;l.arm.quaternion.slerp(flail.setFromEuler(flat.set(own?1.9:-1.15,0,l.side*.42)),.72*k*(1-l.grip));l.elbow.quaternion.slerp(flail.setFromEuler(flat.set(.3,0,0)),.55*k*(1-l.grip))}
+      else l.arm.quaternion.premultiply(bendQ.setFromAxisAngle(side,.9*k));
+      if(A&&k>0&&u>.5&&u<.95&&l.side===front)l.shin.quaternion.slerp(flail.identity(),.4*k*ease((.95-u)/.12));
+     }
+    }
+   }
+   // Folded in the air, the hands hold the shins.
+   if(type==='air'&&A.tuck>.3){root.updateMatrixWorld(true);for(const l of limbs){const k=ease((A.tuck-.3)/.6);support(l.shin,l.side*.02,A.pike?-.3:-.17,-.06);plant(l,sample.x,sample.y-.051,-sample.z,k,true)}}
    // A load folds the trunk, drops the head and opens the elbows, each a moment after the other; in the air they come back.
    {
-    const pull=Math.max(-14,Math.min(42,seen.a))*(p.down||roll?0:1)*(1-Math.max(limbs[0].grip,limbs[1].grip));
+    const pull=Math.max(-14,Math.min(42,seen.a))*(p.down||roll?0:1)*(1-.5*Math.max(limbs[0].grip,limbs[1].grip));
     for(const m of heft){
      for(let n=Math.ceil(h*240),i=0;i<n;i++){m.v+=((-m.k*pull-m.x)*m.w*m.w-2*m.z*m.w*m.v)*h/n;m.x+=m.v*h/n}
      m.o.quaternion.premultiply(bendQ.setFromAxisAngle(side,m.x));
@@ -403,7 +421,7 @@ export function athlete(scene){
    const lift=Math.max(0,base+.003-minimum);
    root.position.y+=lift;y+=lift;
   }
-  {const d=smoothly.height(y,p.hard&&!(A&&type!=='drop')&&p.since<.3);root.position.y+=d;y+=d;
+  {const d=smoothly.height(y,type==='drop'?u>.5&&roll<.5:p.hard&&!A&&p.since<.3);root.position.y+=d;y+=d;
    // Contact has the last word: the hips may go on sinking, the knees take it up, and the hands stay on what they lean on.
    root.updateMatrixWorld(true);
    if(d<0)for(const l of limbs){const low=Math.min(tip(l),support(l.foot,0,-.116,.065)),depth=floorAt(sample.x,-sample.z,base,.1)+.003-low;if(depth>0&&depth<.4)clearFoot(l,depth)}

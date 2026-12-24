@@ -1,7 +1,7 @@
 // Whole figures, drawn by key poses, from the last stride before the take-off to the first one after the landing.
 // Time: 0 at the take-off, 1 at the landing. Each joint has its own keys, so that they never all move together.
-// "time" is its length in seconds at full speed. The body follows two arcs, joined by the push of the
-// hands: "fall" is the weight, "push" the speed they give, in metres and lengths of the figure; the take-off follows from both.
+// "time" is its length in seconds at full speed, "mid" its instant over the middle of the obstacle.
+// "push" is the speed given by the hands, or by a foot, on the way; the take-off and the arc follow from it (see throwUp in motion.js).
 // "tilt" and "twist" turn the whole body, to the side of the leg that pushes for a negative tilt; "lands" is the first leg down.
 // Angles in degrees, seen from the side: 0 hangs straight down (or stands straight up for the trunk and the head),
 // positive goes forward and up. Knees, ankles and elbows are measured from the limb above. "d" is the leg that pushes
@@ -11,7 +11,7 @@ const rad=Math.PI/180;
 const figures={
  // Dive over the wall, both palms on it, then the legs shoot through between the arms.
  kong:{
-  tall:.98,time:.72,fall:9.12,push:1.64,lands:'d',
+  tall:.98,time:.66,mid:.39,push:[[.23,.41,1.7]],lands:'d',
   // When each palm is down, and where on the wall.
   hands:{d:[.215,.385],f:[.235,.405]},reach:-.04,
   trunk:[-.4,-16,-.14,-28,0,-34,.12,-62,.23,-84,.35,-84,.45,-60,.56,-30,.68,-8,.82,-4,1,-15,1.15,-27,1.4,-18],
@@ -31,7 +31,7 @@ const figures={
  },
  // Feet first and seated above the obstacle; the palms land behind the hips and throw them forward. The free leg lands first.
  dash:{
-  tall:.78,time:.66,fall:6,push:2.2,
+  tall:.78,time:.56,mid:.47,push:[[.44,.6,4.2]],
   hands:{d:[.41,.56],f:[.43,.58]},reach:.1,
   trunk:[-.4,-16,-.12,-20,0,-10,.14,12,.3,32,.46,34,.6,14,.75,-10,.9,-18,1.05,-20,1.2,-24,1.4,-18],
   hips:[-.4,-8,-.05,-8,.1,14,.25,40,.42,46,.58,24,.74,2,.9,-5,1.2,-8],
@@ -50,26 +50,26 @@ const figures={
  },
  // One hand on the rail, on the side of the leg that pushes; the free leg goes over first, the other folds under the hips.
  speed:{
-  tall:1.12,time:.67,fall:8.6,push:1.3,wide:.75,tilt:[.06,0,.36,-66,.46,-66,.83,0],twist:[.02,0,.25,14,.65,14,.95,0],
+  tall:1.12,time:.62,mid:.375,push:[[.21,.37,1.1]],wide:.75,tilt:[.06,0,.32,-44,.46,-44,.76,0],twist:[.02,0,.25,14,.65,14,.95,0],
   hands:{d:[.2,.36]},reach:0,
   trunk:[-.4,-16,-.12,-20,0,-15,.14,-28,.3,-50,.44,-54,.6,-36,.78,-18,1,-16,1.15,-26,1.4,-18],
   hips:[-.4,-8,-.05,-10,.1,-4,.26,-14,.42,-18,.6,-6,.8,2,1,-5,1.2,-8],
   gaze:[-.4,-6,0,-8,.25,-20,.45,-18,.7,-14,1,-12,1.4,-6],
-  thigh:{f:[-.08,34,.03,58,.14,92,.28,100,.42,88,.58,74,.74,62,.88,40,1,24],
-         d:[-.08,26,.045,-38,.15,-30,.27,34,.39,92,.51,96,.65,58,.8,22,.91,8,1,4]},
-  knee: {f:[-.08,-100,.03,-96,.14,-66,.28,-26,.42,-16,.58,-30,.74,-24,.88,-12,1,-16],
-         d:[-.08,-62,.03,-26,.085,-12,.16,-44,.27,-108,.39,-122,.51,-110,.65,-94,.8,-90,1,-104]},
+  thigh:{f:[-.08,34,.03,58,.14,88,.28,90,.42,82,.58,72,.74,58,.88,38,1,24],
+         d:[-.08,26,.045,-38,.15,-34,.27,10,.39,66,.51,80,.65,50,.8,18,.91,4,1,4]},
+  knee: {f:[-.08,-100,.03,-96,.14,-56,.28,-14,.42,-10,.58,-16,.74,-16,.88,-8,1,-16],
+         d:[-.08,-62,.03,-26,.085,-12,.16,-30,.27,-84,.39,-100,.51,-88,.65,-78,.8,-80,1,-104]},
   ankle:{f:[-.05,-6,.1,-8,.28,8,.6,0,.85,10,1,2],d:[-.05,-12,.04,-46,.18,-34,.38,-10,.65,-16,1,-16]},
   arm:  {d:[-.4,-36,-.16,-8,0,46,.1,62,.2,38,.3,4,.41,-34,.56,-60,.72,-44,.88,4,1,24,1.15,16,1.4,0],
-         f:[-.4,20,-.16,-10,0,-46,.12,-36,.26,28,.4,68,.54,62,.68,18,.84,-34,1,-40,1.15,-28,1.4,-10]},
+         f:[-.4,20,-.16,-10,0,-46,.12,-30,.26,14,.4,30,.54,24,.68,-14,.84,-46,1,-40,1.15,-28,1.4,-10]},
   elbow:{d:[-.4,74,-.1,44,.06,20,.22,14,.36,10,.48,6,.62,18,.8,56,1,78,1.4,84],
          f:[-.4,78,-.1,62,.08,46,.26,40,.44,30,.62,44,.82,60,1,76,1.4,84]},
-  spread:{d:[-.4,8,0,14,.16,30,.3,44,.46,40,.62,34,.8,20,1.1,10],f:[-.4,8,0,16,.2,34,.4,48,.6,44,.8,26,1.1,10]},
+  spread:{d:[-.4,8,0,14,.16,28,.3,34,.46,32,.62,34,.8,20,1.1,10],f:[-.4,8,0,16,.2,14,.4,8,.6,24,.8,26,1.1,10]},
   open:{d:[0,4,.3,10,.5,12,.75,6,1,4],f:[0,4,.25,14,.5,12,.75,6,1,4]}
  },
  // Low hurdle: the free leg shoots over, the chest folds on it, the other leg follows on the side.
  jump:{
-  time:.63,
+  time:.54,
   trunk:[-.4,-16,-.14,-14,0,-12,.15,-18,.32,-38,.48,-42,.64,-28,.82,-20,1,-17,1.15,-27,1.4,-18],
   hips:[-.4,-8,-.05,-8,.12,-6,.32,-14,.5,-16,.7,-6,1,-5,1.2,-8],
   gaze:[-.4,-6,0,-2,.25,-6,.5,-14,.75,-18,1,-14,1.4,-6],
@@ -87,7 +87,7 @@ const figures={
  },
  // One hand and the opposite foot on the obstacle, the leg that pushed passes between them and lands first.
  step:{
-  tall:.98,time:.72,mid:.39,fall:7.2,push:1,wide:.42,lands:'d',
+  tall:.98,time:.66,mid:.39,push:[[.24,.44,1]],wide:.42,lands:'d',
   hands:{d:[.21,.41]},reach:0,feet:{f:[.28,.45,.02,.03]},tilt:[.04,0,.3,-15,.44,-15,.75,0],
   trunk:[-.4,-16,-.12,-22,0,-18,.14,-34,.3,-52,.44,-46,.6,-26,.8,-16,1,-15,1.15,-27,1.4,-18],
   hips:[-.4,-8,-.05,-10,.12,-14,.3,-24,.46,-20,.62,-6,.8,4,1,-5,1.2,-9],
@@ -106,7 +106,7 @@ const figures={
  },
  // Seated sideways over the rail: one leg after the other goes over, one hand after the other holds it.
  lazy:{
-  tall:1.12,time:.67,mid:.375,fall:8,push:1,wide:.5,
+  tall:1.12,time:.62,mid:.375,push:[[.24,.37,.6],[.39,.5,.6]],wide:.5,
   hands:{d:[.23,.36],f:[.39,.5]},reach:0,twist:[.02,0,.22,38,.42,44,.6,22,.82,0],tilt:[.04,0,.26,-20,.42,-14,.66,0],
   trunk:[-.4,-16,-.12,-18,0,-8,.14,-4,.3,2,.46,8,.6,-2,.78,-14,1,-16,1.15,-26,1.4,-18],
   hips:[-.4,-8,-.05,-8,.1,2,.28,16,.44,22,.6,10,.8,0,1,-5,1.2,-8],
@@ -125,7 +125,7 @@ const figures={
  },
  // One leg over, then both palms behind the hips throw the body out, legs first.
  thief:{
-  tall:1.12,time:.67,fall:9,push:1.5,wide:.42,
+  tall:1.12,time:.62,mid:.375,push:[[.36,.51,1.4]],wide:.42,
   hands:{d:[.23,.49],f:[.36,.51]},reach:0,twist:[.02,0,.2,26,.34,16,.5,0,.7,0],tilt:[.04,0,.24,-24,.38,-10,.55,0,.7,0],
   trunk:[-.4,-16,-.12,-20,0,-14,.12,-20,.24,-14,.36,14,.48,30,.6,18,.74,-10,.88,-18,1,-19,1.15,-27,1.4,-18],
   hips:[-.4,-8,-.05,-10,.1,2,.24,20,.38,38,.5,34,.64,12,.8,0,1,-5,1.2,-8],
@@ -144,7 +144,7 @@ const figures={
  },
  // The body turns all the way round above its hands, back first, knees gathered.
  reverse:{
-  tall:.98,time:.72,fall:6.5,push:1.4,wide:.2,face:100,aside:.3,
+  tall:.98,time:.66,mid:.39,push:[[.25,.5,3]],wide:.2,face:100,aside:.3,
   hands:{d:[.22,.46],f:[.27,.52]},reach:.02,twist:[.02,0,.12,26,.25,92,.38,156,.5,206,.64,268,.8,334,.95,360],
   trunk:[-.4,-16,-.12,-24,0,-22,.12,-48,.25,-72,.41,-68,.56,-36,.7,-14,.86,-10,1,-16,1.15,-27,1.4,-18],
   hips:[-.4,-8,-.05,-10,.1,-12,.26,-14,.42,-12,.58,2,.76,4,1,-5,1.2,-8],
@@ -163,7 +163,7 @@ const figures={
  },
  // Two pushes on a wide box: dive on the near edge, legs through between the arms, then off the far edge from behind the hips.
  kash:{
-  tall:.78,time:.66,fall:5.8,push:2.1,prop:[.5,.62],
+  tall:.78,time:.56,mid:.47,push:[[.22,.35,1.5],[.49,.62,2.4]],
   hands:{d:[.215,.34,.48,.61],f:[.23,.35,.49,.62]},reach:[-.33,.32],
   trunk:[-.4,-16,-.14,-26,0,-34,.12,-62,.24,-80,.33,-62,.42,-14,.52,26,.61,20,.74,-8,.88,-17,1,-19,1.15,-27,1.4,-18],
   hips:[-.4,-8,-.05,-14,.03,-28,.13,-62,.23,-78,.32,-46,.41,10,.51,40,.62,24,.76,2,1,-5,1.2,-8],
@@ -182,7 +182,7 @@ const figures={
  },
  // Side somersault: the runner turns a shoulder to the run and goes over it, knees apart, then faces the way again.
  sideflip:{
-  time:.77,twist:[-.02,0,.12,-46,.25,-86,.6,-88,.78,-46,.96,0],tilt:[.02,0,.14,24,.28,96,.43,190,.58,274,.74,334,.92,360],
+  time:.7,twist:[-.02,0,.12,-46,.25,-86,.6,-88,.78,-46,.96,0],tilt:[.02,0,.14,24,.28,96,.43,190,.58,274,.74,334,.92,360],
   trunk:[-.4,-16,-.16,-10,-.02,-2,.1,-6,.24,-24,.4,-34,.56,-24,.7,-6,.86,-8,1,-16,1.15,-27,1.4,-18],
   hips:[-.4,-8,-.05,-6,.12,-4,.28,4,.45,10,.6,8,.78,2,1,-5,1.2,-8],
   gaze:[-.4,-6,-.02,6,.14,-4,.3,-20,.5,-16,.7,-10,.85,-12,1,-14,1.4,-6],
@@ -200,7 +200,7 @@ const figures={
  },
  // Somersault with a full turn: long body, arms gathered on the chest while it turns, wide open to stop.
  twist:{
-  time:.79,
+  time:.74,
   trunk:[-.4,-16,-.16,-10,-.02,0,.1,-10,.24,-28,.4,-22,.56,-22,.7,-18,.86,-10,1,-16,1.15,-27,1.4,-18],
   hips:[-.4,-8,-.05,-6,.12,-12,.28,-14,.44,-6,.6,0,.78,2,1,-5,1.2,-8],
   gaze:[-.4,-6,-.02,8,.14,-10,.3,-26,.5,-18,.66,-14,.8,-12,1,-14,1.4,-6],
@@ -218,7 +218,7 @@ const figures={
  },
  // Backward somersault carried forward: the free leg kicks to the sky, the other follows, the head finds the ground early.
  gainer:{
-  time:.75,
+  time:.7,
   trunk:[-.4,-16,-.14,-16,0,-6,.1,12,.2,16,.32,-10,.44,-34,.56,-34,.68,-20,.82,-14,1,-18,1.15,-27,1.4,-18],
   hips:[-.4,-8,-.05,-6,.08,10,.2,26,.34,18,.48,8,.62,4,.8,0,1,-5,1.2,-8],
   gaze:[-.4,-6,0,8,.12,40,.24,46,.4,2,.54,0,.68,-8,.84,-20,1,-16,1.4,-6],
@@ -271,7 +271,7 @@ const figures={
  },
  // From roof to roof on one leg: the knee and the opposite arm go up, the legs change over, the free leg reaches for the edge.
  leap:{
-  time:.65,
+  time:.6,
   trunk:[-.4,-16,-.14,-12,0,-14,.13,-10,.3,-1,.48,-6,.66,-22,.84,-27,1,-18,1.15,-27,1.4,-18],
   hips:[-.4,-8,-.05,-10,.12,-8,.32,4,.55,8,.78,2,1,-5,1.2,-8],
   gaze:[-.4,-6,0,2,.25,2,.5,-12,.75,-22,1,-14,1.4,-6],
@@ -290,7 +290,7 @@ const figures={
  // Forward somersault from one leg, seen from the turning body: thrown down from above the head, the hands pull the shins in,
  // let go, and the legs open one after the other.
  flip:{
-  time:.77,
+  time:.72,
   trunk:[-.4,-16,-.16,-10,-.02,-2,.1,-14,.22,-44,.36,-64,.5,-60,.62,-34,.75,-10,.88,-8,1,-16,1.15,-27,1.4,-18],
   hips:[-.4,-8,-.05,-6,.12,-10,.28,-6,.44,10,.58,14,.74,2,1,-5,1.2,-8],
   gaze:[-.4,-6,-.02,8,.14,-14,.3,-44,.5,-40,.66,-10,.8,-12,1,-14,1.4,-6],
@@ -368,7 +368,7 @@ const figures={
  }
 };
 // The kong with a surge: a long flat dive before the palms, then everything closes at once.
-figures.diving={...figures.kong,high:true,fall:8.7,push:1.5,hands:{d:[.3,.43],f:[.315,.445]},
+figures.diving={...figures.kong,high:true,push:[[.31,.44,1.8]],hands:{d:[.3,.43],f:[.315,.445]},
  trunk:[-.4,-16,-.14,-30,0,-44,.1,-76,.22,-94,.34,-92,.46,-64,.57,-30,.69,-8,.83,-4,1,-15,1.15,-27,1.4,-18],
  hips:[-.4,-8,-.05,-18,.03,-38,.12,-80,.24,-102,.35,-92,.45,-46,.56,-4,.67,14,.82,8,1,-5,1.2,-9],
  gaze:[-.4,-6,0,-8,.14,-24,.34,-32,.5,-24,.68,-14,.9,-12,1.1,-16,1.4,-6],
@@ -402,12 +402,12 @@ figures.arm={...figures.climb,time:.95,feet:{f:[.27,.37,-.09,-1.02],d:[.29,.37,-
         d:[-.08,-62,.045,-3,.13,-20,.22,-66,.31,-84,.4,-88,.49,-104,.6,-132,.71,-122,.81,-92,.91,-46,1,-70]}};
 // Over a wall as high as the chest: a foot on its face throws the body up, both palms take over, the legs pass folded between the arms.
 {const {kong}=figures,late=(k,from)=>k.flatMap((x,n)=>n%2?[]:x>=from?[x>1?x:.5+(x-.4)*.8333,k[n+1]]:[]),join=(a,name,from)=>Object.fromEntries(['f','d'].map(s=>[s,[...a[s],...late(kong[name][s],from)]]));
-figures.pop={tall:1.5,time:1.05,fall:12,push:1.2,lands:'d',prop:[.17,.36],hands:{d:[.345,.5],f:[.36,.52]},reach:0,feet:{f:[.17,.27,-.09,-.72]},
+figures.pop={tall:1.5,time:.86,mid:.39,push:[[.17,.28,2.6],[.36,.5,1]],lands:'d',hands:{d:[.345,.5],f:[.36,.52]},reach:.08,feet:{f:[.18,.28,-.09,-.72]},
  trunk:[-.4,-16,-.14,-14,0,-9,.12,4,.2,-12,.29,-44,.37,-68,.46,-66,.55,-44,.65,-18,...late(kong.trunk,.68)],
  hips:[-.4,-8,-.05,-8,.12,4,.22,-10,.31,-34,.4,-44,.49,-24,.58,4,...late(kong.hips,.66)],
  gaze:[-.4,-6,-.1,6,.12,6,.26,-20,.4,-34,.54,-22,...late(kong.gaze,.68)],
- thigh:join({d:[-.08,26,.045,-38,.13,-14,.22,58,.31,102,.4,98,.5,104,.6,108,.68,92],f:[-.08,34,.03,60,.12,92,.18,82,.24,52,.3,6,.36,-6,.43,34,.51,92,.6,106,.68,88]},'thigh',.71),
- knee:join({d:[-.08,-62,.045,-4,.13,-56,.22,-108,.32,-116,.44,-128,.55,-122,.65,-66],f:[-.08,-100,.03,-98,.12,-90,.18,-76,.24,-60,.3,-34,.38,-78,.47,-126,.56,-134,.65,-100]},'knee',.7),
+ thigh:join({d:[-.08,26,.045,-38,.13,-14,.22,58,.31,102,.4,98,.5,104,.6,108,.68,92],f:[-.08,34,.03,60,.12,92,.18,82,.24,52,.3,14,.35,24,.41,70,.49,104,.6,110,.68,88]},'thigh',.71),
+ knee:join({d:[-.08,-62,.045,-4,.13,-56,.22,-108,.32,-116,.44,-128,.55,-122,.65,-66],f:[-.08,-100,.03,-98,.12,-90,.18,-76,.24,-60,.3,-44,.35,-92,.42,-134,.5,-142,.58,-134,.65,-100]},'knee',.7),
  ankle:join({d:[-.05,-12,.04,-48,.18,-10,.35,4,.55,-4],f:[-.05,-6,.13,26,.24,16,.3,-44,.42,-20,.58,-4]},'ankle',.7),
  arm:join({d:[-.4,-34,-.16,-20,0,24,.11,92,.21,112,.31,78,.4,50,.48,18,.54,-24,.62,-62],f:[-.4,16,-.16,-10,0,-16,.11,70,.21,108,.32,80,.41,52,.49,20,.55,-22,.63,-56]},'arm',.63),
  elbow:join({d:[-.4,74,-.1,62,.1,44,.24,30,.36,40,.45,22,.53,8],f:[-.4,78,-.1,64,.1,46,.24,30,.37,42,.46,24,.54,8]},'elbow',.68),
@@ -503,7 +503,7 @@ export const slaps=type=>{const {d,f}=figures[type]?.hands??{};return d?[d[0],f&
 // Which figure an action shows.
 export const shown=a=>['arm','catch'].includes(a.name)?'arm':a.type==='dropflip'?'flip':a.show??a.type;
 // Figures that go over something carry their own path; the others are drawn on the path of the move.
-export const over=type=>figures[type]?.fall>0;
+export const over=type=>figures[type]?.mid>0;
 // Arms stretched past the head: they swing from where they are.
 export const high=type=>!!figures[type]?.high;
 const wide=type=>figures[type].wide??.255;
@@ -520,12 +520,8 @@ export const palmAt=(type,u,k,drive)=>{const {reach,hands:{d},face=0,aside=0}=fi
 export const tall=type=>figures[type].tall;
 // Turn of the whole body, in radians, or nothing when the move decides.
 export const turned=(type,u)=>{const {tilt,twist}=figures[type].at;return tilt||twist?[tilt?.(u)??0,twist?.(u)??0]:null};
-// Height of the body above its run: a push of the leg, a fall, the push of the hands, a second fall.
-const leg=.1;
-export function arc(type,u){
- const {hands:{d,f},fall,push,prop}=figures[type],[a,b]=prop??[(d[0]+(f??d)[0])/2,(d[1]+(f??d)[1])/2],h=b-a,x=(u-a)/h,kick=(fall*(1-leg)**2/2-(1-(a+b)/2)*push)/(1-leg/2);
- return (u<leg?kick*u*u/2/leg:kick*(u-leg/2)-fall*(u-leg)**2/2)+push*(x<=0?0:x>=1?u-(a+b)/2:h*x*x*x*(1-x/2));
-}
+// What the hands, or a foot, give to the body on the way: [from, to, metres a second].
+export const pushes=type=>figures[type]?.push??[];
 // Always forward through the given points, without a jolt.
 export function bend(keys,u){
  let i=0;while(i+2<keys.length&&keys[i+1][0]<u)i++;
